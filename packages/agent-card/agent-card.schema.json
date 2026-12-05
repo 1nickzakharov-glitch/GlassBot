@@ -1,0 +1,120 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://glasshouse.local/schemas/agent-card-v0.json",
+  "title": "Glasshouse Agent Card v0",
+  "description": "Портативный файл агента. v0 — продуктовая фича импорта/экспорта, НЕ претендует на стандарт (решение по критике). Память по умолчанию НЕ включается в экспорт.",
+  "type": "object",
+  "required": ["format", "version", "identity", "prompt", "model", "permissions"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "glasshouse.agent" },
+    "version": { "const": 0 },
+    "identity": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 280 },
+        "visual": {
+          "type": "object",
+          "description": "Параметры глиф-аватара («цветок из кода»)",
+          "properties": {
+            "glyphSeed": { "type": "string", "maxLength": 64, "description": "сид формы цветка" },
+            "palette": { "type": "string", "enum": ["terminal-green", "amber", "rose", "ice", "violet"] }
+          }
+        }
+      }
+    },
+    "prompt": {
+      "type": "object",
+      "required": ["system"],
+      "properties": {
+        "system": { "type": "string", "maxLength": 32000 },
+        "examples": { "type": "array", "items": { "type": "string" }, "maxItems": 20 }
+      }
+    },
+    "model": {
+      "type": "object",
+      "required": ["provider", "id"],
+      "properties": {
+        "provider": { "type": "string", "enum": ["openrouter", "anthropic", "gemini", "groq"] },
+        "id": { "type": "string", "examples": ["anthropic/claude-sonnet-4.6"] },
+        "temperature": { "type": "number", "minimum": 0, "maximum": 2 },
+        "maxTokens": { "type": "integer", "minimum": 1, "maximum": 200000 }
+      }
+    },
+    "permissions": {
+      "description": "Deny-by-default: всё, что не разрешено явно — запрещено или требует одобрения.",
+      "type": "object",
+      "required": ["tools", "budget"],
+      "properties": {
+        "tools": {
+          "type": "object",
+          "properties": {
+            "exec": {
+              "type": "object",
+              "properties": {
+                "mode": { "enum": ["deny", "ask", "allow"] },
+                "allowlist": { "type": "array", "items": { "type": "string" }, "description": "разрешённые префиксы команд, напр. 'git ', 'npm test'" }
+              }
+            },
+            "files": {
+              "type": "object",
+              "properties": {
+                "mode": { "enum": ["deny", "ask", "allow"] },
+                "paths": { "type": "array", "items": { "type": "string" } },
+                "write": { "type": "boolean", "default": false }
+              }
+            },
+            "browser": {
+              "type": "object",
+              "properties": {
+                "mode": { "enum": ["deny", "ask", "allow"] },
+                "sites": { "type": "array", "items": { "type": "string" }, "description": "домены; по каждому из них UI показывает предупреждение о ToS-риске бана аккаунта" }
+              }
+            },
+            "webSearch": { "enum": ["deny", "ask", "allow"] }
+          }
+        },
+        "budget": {
+          "type": "object",
+          "description": "Жёсткие локальные стопы (сервер не участвует)",
+          "required": ["maxUsdPerRun", "maxStepsPerRun"],
+          "properties": {
+            "maxUsdPerRun": { "type": "number", "exclusiveMinimum": 0 },
+            "maxStepsPerRun": { "type": "integer", "exclusiveMinimum": 0, "maximum": 200 }
+          }
+        }
+      }
+    },
+    "routines": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["name", "schedule", "instruction"],
+        "properties": {
+          "name": { "type": "string" },
+          "schedule": { "type": "string", "description": "cron или человеческая строка ('каждое утро в 9')" },
+          "instruction": { "type": "string" }
+        }
+      }
+    },
+    "memory": {
+      "description": "OPT-IN: по умолчанию в шеринг/экспорт не попадает (защита от доксинга).",
+      "type": "object",
+      "properties": {
+        "includeInExport": { "type": "boolean", "default": false },
+        "seedFacts": { "type": "array", "items": { "type": "string" }, "maxItems": 50 }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "author": { "type": "string" },
+        "license": { "type": "string", "examples": ["CC0-1.0", "MIT"] },
+        "homepage": { "type": "string" }
+      }
+    }
+  }
+}

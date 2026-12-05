@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GlassBot Agent Card v1",
+  "description": "JSON form of the GlassBot agent card. Import never grants a card more privileges than the receiving workspace permits.",
+  "type": "object",
+  "required": ["format", "version", "identity", "prompt", "permissions", "meta"],
+  "properties": {
+    "format": { "const": "glasshouse.agent" },
+    "version": { "const": 1 },
+    "identity": {
+      "type": "object",
+      "required": ["name", "description", "visual"],
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "visual": {
+          "type": "object",
+          "required": ["shape", "color"],
+          "properties": {
+            "shape": { "enum": ["circle", "triangle", "squircle", "diamond"] },
+            "color": { "type": "string", "pattern": "^#[A-Fa-f0-9]{6}$" }
+          }
+        }
+      }
+    },
+    "prompt": {
+      "type": "object",
+      "required": ["system"],
+      "properties": { "system": { "type": "string" }, "greeting": { "type": "string" } }
+    },
+    "model": {
+      "type": "object",
+      "required": ["provider"],
+      "properties": {
+        "provider": { "type": "string" },
+        "id": { "type": "string" },
+        "effort": { "enum": ["auto", "low", "medium", "high"] }
+      }
+    },
+    "skills": { "type": "array", "items": { "type": "string" } },
+    "permissions": {
+      "type": "object",
+      "required": ["tools"],
+      "properties": {
+        "tools": {
+          "type": "object",
+          "properties": {
+            "files": { "allOf": [{ "$ref": "#/definitions/mode" }, { "properties": { "write": { "type": "boolean" } } }] },
+            "exec": { "$ref": "#/definitions/mode" },
+            "browser": { "$ref": "#/definitions/mode" },
+            "webSearch": { "$ref": "#/definitions/permission" }
+          }
+        }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "properties": { "seedFacts": { "type": "array", "items": { "type": "string" } } }
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "author": { "type": "string" },
+        "license": { "type": "string" },
+        "homepage": { "type": "string" },
+        "portable": { "const": true },
+        "finish": { "enum": ["chrome", "obsidian", "pearl"] },
+        "foil": { "enum": [0, 1, 2] },
+        "source": { "type": "string", "pattern": "^[A-F0-9]{20}$" }
+      }
+    }
+  },
+  "definitions": {
+    "permission": { "enum": ["deny", "ask", "allow"] },
+    "mode": { "type": "object", "required": ["mode"], "properties": { "mode": { "$ref": "#/definitions/permission" } } }
+  }
+}
