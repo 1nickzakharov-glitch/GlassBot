@@ -1,7 +1,7 @@
 {
   "name": "glassbot",
-  "version": "0.2.0",
-  "description": "Local-first AI agents that ask permission. Bring any model: API keys or your existing Claude, ChatGPT and Gemini subscriptions.",
+  "version": "0.2.1",
+  "description": "Local-first AI agent workspace with model routing, team chats, approvals, schedules, and portable agent cards.",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -42,6 +42,7 @@
     "bin",
     "skills",
     "docs",
+    "packages/agent-card",
     "LICENSE",
     "README.md",
     "dist/daemon.mjs"

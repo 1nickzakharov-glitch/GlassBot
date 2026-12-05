@@ -36,10 +36,11 @@ export async function* sse(stream: ReadableStream<Uint8Array>): AsyncGenerator<S
   };
 
   const SEP = /\r?\n\r?\n/;
+  let ended = false;
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) { ended = true; break; }
       buf += dec.decode(value, { stream: true });
       for (let m = SEP.exec(buf); m; m = SEP.exec(buf)) {
         const frame = parseFrame(buf.slice(0, m.index));
@@ -53,6 +54,7 @@ export async function* sse(stream: ReadableStream<Uint8Array>): AsyncGenerator<S
       if (frame) yield frame;
     }
   } finally {
+    if (!ended) void reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
 }

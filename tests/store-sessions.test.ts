@@ -660,6 +660,32 @@ console.log(JSON.stringify({ thread: threadOf(${JSON.stringify(id)}), file: read
   await deleteSession(id);
 });
 
+test("a torn final line does not consume the first message written after a restart", async () => {
+  const id = "s_torn_tail";
+  const sessionsUrl = tsUrl("src/daemon/store/sessions.ts");
+  const first = msg(id, "m_before", null, "user");
+  const next = msg(id, "m_after", first.id, "assistant");
+  const initial: Session = {
+    id, kind: "chat", agentId: "agent_assistant", createdAt: 1, updatedAt: 1, pinned: false, unread: 0, head: first.id,
+  };
+  const log = [JSON.stringify({ op: "meta", s: initial }), JSON.stringify({ op: "add", m: first }), '{"op":'].join("\n");
+  await writeFile(paths.session(id), log);
+  const continued = await runNode(`
+    import { loadSessions, appendMessage, flushSessions } from ${JSON.stringify(sessionsUrl)};
+    await loadSessions();
+    appendMessage(${JSON.stringify(id)}, ${JSON.stringify(next)});
+    await flushSessions();
+  `, { GLASSHOUSE_HOME: dir! });
+  assert.equal(continued.code, 0, continued.stderr);
+  const restarted = await runNode(`
+    import { loadSessions, threadOf } from ${JSON.stringify(sessionsUrl)};
+    await loadSessions();
+    console.log(JSON.stringify(threadOf(${JSON.stringify(id)}).map((message) => message.id)));
+  `, { GLASSHOUSE_HOME: dir! });
+  assert.equal(restarted.code, 0, restarted.stderr);
+  assert.deepEqual(JSON.parse(restarted.stdout), [first.id, next.id]);
+});
+
 /* ── compaction ── */
 
 test("compaction: past 3000 operations the log is rewritten as meta + messages and still replays identically", async () => {

@@ -32,7 +32,7 @@ before(async () => {
     },
   });
   port = server.port;
-  stopScheduler = startScheduler();
+  stopScheduler = startScheduler().close;
 });
 
 after(async () => {

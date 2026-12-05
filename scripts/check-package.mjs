@@ -16,6 +16,8 @@ const runFile = join(data, "run.json");
 const model = "package-smoke";
 const prompt = "Test streaming";
 const answer = "Streaming works.";
+const interruptedPrompt = "Truncate the stream";
+const openPrompt = "Keep the transport open after the terminator";
 let requests = 0;
 let child;
 let exited;
@@ -34,7 +36,8 @@ const fixture = createServer(async (req, res) => {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
   const request = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  if (request.model !== model || !request.messages.some((item) => item.role === "user" && item.content === prompt)) {
+  const textRequested = request.messages.findLast((item) => item.role === "user")?.content;
+  if (request.model !== model || ![prompt, interruptedPrompt, openPrompt].includes(textRequested)) {
     res.statusCode = 400;
     res.end(JSON.stringify({ error: { message: "Unexpected completion request" } }));
     return;
@@ -45,7 +48,9 @@ const fixture = createServer(async (req, res) => {
     res.write("data: " + JSON.stringify({ choices: [{ delta: { content: text } }] }) + "\n\n");
     await delay(20);
   }
-  res.end("data: " + JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 12, completion_tokens: 5 } }) + "\n\ndata: [DONE]\n\n");
+  if (textRequested === interruptedPrompt) { res.end(); return; }
+  res.write("data: " + JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 12, completion_tokens: 5 } }) + "\n\ndata: [DONE]\n\n");
+  if (textRequested !== openPrompt) res.end();
 });
 const readRun = () => readFile(runFile, "utf8").then(JSON.parse, () => undefined);
 async function waitFor(check, label) {
@@ -98,17 +103,25 @@ try {
   await waitFor(async () => (await api("POST", "/providers/ollama/refresh", {})).status === "ok", "model discovery");
   const agent = await api("POST", "/agents", { name: "Release smoke", providerId: "ollama", model, accessMode: "chat" });
   const { session } = await api("POST", "/sessions", { kind: "chat", agentId: agent.id });
-  await api("POST", `/sessions/${session.id}/messages`, { text: prompt });
-  const response = await waitFor(async () => {
-    const { messages } = await api("GET", `/sessions/${session.id}/messages`);
-    const last = messages.at(-1);
-    return last?.role === "assistant" && last.status !== "streaming" && last;
-  }, "a completed answer");
+  async function send(text) {
+    await api("POST", `/sessions/${session.id}/messages`, { text });
+    return waitFor(async () => {
+      const { messages } = await api("GET", `/sessions/${session.id}/messages`);
+      const last = messages.at(-1);
+      return last?.role === "assistant" && last.status !== "streaming" && last;
+    }, `the answer to "${text}"`);
+  }
+  const response = await send(prompt);
   assert.equal(response.status, "done", JSON.stringify(response));
   assert.ok(JSON.stringify(response.parts).includes(answer));
+  const incomplete = await send(interruptedPrompt);
+  assert.equal(incomplete.status, "error");
+  assert.equal(incomplete.error?.code, "stream");
+  assert.ok(JSON.stringify(incomplete.parts).includes(answer), "Partial output is retained");
+  assert.equal((await send(openPrompt)).status, "done");
   assert.equal((await api("GET", "/providers")).find((p) => p.id === "ollama").quota[0].usedPercent, 25);
-  assert.equal(requests, 1);
-  console.log(`Package smoke passed on ${process.platform}, Node ${process.version}: launcher, UI assets, HTTP provider, streaming and quotas.`);
+  assert.equal(requests, 3);
+  console.log(`Package smoke passed on ${process.platform}, Node ${process.version}: launcher, UI assets, streaming, disconnects and quotas.`);
 } finally {
   if (child && child.exitCode === null && child.signalCode === null) {
     const run = await readRun();

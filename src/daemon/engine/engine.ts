@@ -47,6 +47,7 @@ interface Outcome {
 
 const active = new Map<Id, Active>();
 const queues = new Map<Id, Id[]>();
+const pumps = new Map<Id, Promise<void>>();
 /** queued user messages that were sent by an automation */
 const unattended = new Set<Id>();
 const MAX_QUEUE = 10;
@@ -95,8 +96,9 @@ export function stopRun(sessionId: Id): boolean {
   return true;
 }
 
-export function stopAll(): void {
-  for (const id of active.keys()) stopRun(id);
+export async function stopAll(): Promise<void> {
+  for (const id of pumps.keys()) stopRun(id);
+  await Promise.all(pumps.values());
 }
 
 export async function decideApproval(approvalId: Id, decision: ApprovalDecision): Promise<boolean> {
@@ -180,7 +182,7 @@ function storeUserMessage(
   q.push(m.id);
   queues.set(s.id, q);
   emit({ type: "queue", sessionId: s.id, count: q.length });
-  if (!active.has(s.id)) void pump(s.id);
+  startPump(s.id);
   return m;
 }
 
@@ -189,7 +191,17 @@ function requeue(sessionId: Id, userMessageId: Id): void {
   q.push(userMessageId);
   queues.set(sessionId, q);
   emit({ type: "queue", sessionId, count: q.length });
-  if (!active.has(sessionId)) void pump(sessionId);
+  startPump(sessionId);
+}
+
+function startPump(sessionId: Id): void {
+  if (pumps.has(sessionId)) return;
+  const task = pump(sessionId).finally(() => {
+    pumps.delete(sessionId);
+    // A new request can arrive after the loop found an empty queue and before cleanup runs.
+    if (queueFor(sessionId)) startPump(sessionId);
+  });
+  pumps.set(sessionId, task);
 }
 
 async function pump(sessionId: Id): Promise<void> {
@@ -296,7 +308,9 @@ async function execute(sessionId: Id, userMessageId: Id, handoff?: Agent): Promi
       run.costUsd += routing.costUsd;
     }
   } catch (err) {
-    outcome = { status: "error", error: { code: "engine", message: err instanceof Error ? err.message : "Сбой движка" } };
+    outcome = act.ac.signal.aborted
+      ? { status: "stopped" }
+      : { status: "error", error: { code: "engine", message: err instanceof Error ? err.message : "Сбой движка" } };
   } finally {
     active.delete(sessionId);
   }

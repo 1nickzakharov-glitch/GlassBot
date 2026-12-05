@@ -103,9 +103,9 @@ export function runRoutine(id: Id, now = Date.now()): RoutineRun {
   return run;
 }
 
-export function startScheduler(): () => void {
+export function startScheduler(): { pauseTimer(): void; close(): void } {
   const recovered = readJsonSync<Journal>(journalPath(), { routines: [], runs: [] });
-  journal = { routines: Array.isArray(recovered.routines) ? recovered.routines : [], runs: Array.isArray(recovered.runs) ? recovered.runs : [] };
+  journal = { routines: Array.isArray(recovered?.routines) ? recovered.routines : [], runs: Array.isArray(recovered?.runs) ? recovered.runs : [] };
   active.clear();
   const now = Date.now();
   for (const routine of journal.routines) {
@@ -148,5 +148,5 @@ export function startScheduler(): () => void {
     } catch (err) { console.error("[routines]", err); }
   }, 5000);
   timer.unref();
-  return () => { clearInterval(timer); unsubscribe(); };
+  return { pauseTimer: () => clearInterval(timer), close: () => { clearInterval(timer); unsubscribe(); } };
 }

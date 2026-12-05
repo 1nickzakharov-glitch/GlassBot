@@ -109,8 +109,8 @@ function listen(server: Server, port: number): Promise<void> {
 
 function close(server: Server): Promise<void> {
   return new Promise((resolve) => {
-    server.closeAllConnections?.();
     server.close(() => resolve());
+    server.closeAllConnections();
   });
 }
 
@@ -169,6 +169,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const artifactServer = createArtifactServer(cspValue);
   await listen(artifactServer, artifactPort);
 
+  let closing = false;
   const allowedHosts = new Set([`127.0.0.1:${opts.port}`, `localhost:${opts.port}`]);
   const server = createServer(async (req, res) => {
     const host = req.headers.host ?? "";
@@ -258,6 +259,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         const match = api.match(method, url.pathname);
         if (!match) { sendJson(res, cspValue, 404, { error: { code: "not-found", message: "Нет такого метода API" } }); return; }
         const body = stateChanging ? await readBody(req) : undefined;
+        if (closing) {
+          res.destroy();
+          return;
+        }
         const result = await match.handler({ req, res, url, params: match.params, query: url.searchParams, body });
         if (!res.writableEnded) sendJson(res, cspValue, 200, result ?? { ok: true });
         return;
@@ -283,8 +288,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     url: `http://127.0.0.1:${opts.port}`,
     artifactOrigin,
     close: async () => {
-      await close(server);
-      await close(artifactServer);
+      closing = true;
+      await Promise.all([close(server), close(artifactServer)]);
     },
   };
 }

@@ -238,11 +238,12 @@ export class OpenAICompatProvider implements Provider {
     let finish: ProviderResult["finish"] = "stop";
     let usage: ProviderResult["usage"];
     let sawText = false;
+    let terminal = false;
     try {
       for await (const frame of sse(res.body)) {
         arm();
         if (req.signal.aborted) { finish = "aborted"; break; }
-        if (frame.data === "[DONE]") continue;
+        if (frame.data.trim() === "[DONE]") { terminal = true; break; }
         const j = safeJson(frame.data) as {
           error?: { message?: string; code?: string | number };
           choices?: Array<{
@@ -275,6 +276,7 @@ export class OpenAICompatProvider implements Provider {
           }
         }
         if (choice?.finish_reason) {
+          terminal = true;
           finish = choice.finish_reason === "tool_calls" ? "tool-call" : choice.finish_reason === "length" ? "length" : "stop";
         }
         if (j.usage) {
@@ -283,12 +285,15 @@ export class OpenAICompatProvider implements Provider {
         }
       }
     } catch (err) {
-      clearTimeout(idleTimer);
       if (req.signal.aborted) return { finish: "aborted", usage };
       const why = idle.signal.aborted ? "Поток ответа остановился" : "Поток ответа оборвался";
       return { finish: "error", error: { code: idle.signal.aborted ? "timeout" : "stream", message: `${why}${err instanceof Error ? `: ${err.message}` : ""}` }, usage };
+    } finally {
+      clearTimeout(idleTimer);
     }
-    clearTimeout(idleTimer);
+    if (!terminal && finish !== "aborted") {
+      return { finish: "error", error: { code: "stream", message: "Провайдер закрыл поток до завершения ответа" }, usage };
+    }
 
     const calls = toolCalls.filter((c) => c.name).map((c) => {
       let args: unknown = {};

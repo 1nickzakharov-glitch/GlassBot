@@ -19,7 +19,7 @@ import { createCompatProviders } from "./providers/openai-compatible.ts";
 import { loadSkills } from "./skills/registry.ts";
 import { SEED_VERSION, loadAgents, seedAgents } from "./store/agents.ts";
 import { loadConfig, saveConfig } from "./store/config.ts";
-import { loadSessions } from "./store/sessions.ts";
+import { flushSessions, loadSessions } from "./store/sessions.ts";
 import { readJsonSync, writeJsonSync } from "./store/json.ts";
 import { startScheduler } from "./routines/scheduler.ts";
 import { loadLedger } from "./store/usage.ts";
@@ -150,7 +150,7 @@ async function main(): Promise<void> {
 
   // Detection talks to CLIs and the network: never block the first paint on it.
   detectProviders(true).catch((err) => console.error("[providers] detection failed", err));
-  const stopScheduler = startScheduler();
+  const scheduler = startScheduler();
   if (flags.open) openBrowser(server.url);
 
   let closing = false;
@@ -158,18 +158,23 @@ async function main(): Promise<void> {
     if (closing) return;
     closing = true;
     console.log(`\n[glasshouse] ${signal} — останавливаю прогоны и сервер`);
-    stopScheduler();
-    stopAll();
-    await delay(400);
-    await server.close().catch(() => undefined);
+    scheduler.pauseTimer();
+    const closingServer = server.close();
+    await Promise.race([stopAll(), delay(5000)]);
+    scheduler.close();
+    await closingServer;
+    await flushSessions();
     await ui.stop().catch(() => undefined);
     try { unlinkSync(paths.run()); } catch { /* absent */ }
     await releaseDataDirectory().catch(() => undefined);
     process.exit(0);
   };
-  process.on("SIGINT", () => void shutdown("SIGINT"));
-  process.on("SIGTERM", () => void shutdown("SIGTERM"));
-  process.on("SIGHUP", () => void shutdown("SIGHUP"));
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+    process.on(signal, () => void shutdown(signal).catch((err) => {
+      console.error("[glasshouse] shutdown failed", err);
+      process.exit(1);
+    }));
+  }
   process.on("uncaughtException", (err) => console.error("[glasshouse] uncaught", err));
   process.on("unhandledRejection", (err) => console.error("[glasshouse] unhandled rejection", err));
 }

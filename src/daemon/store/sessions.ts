@@ -70,6 +70,14 @@ function persist(id: Id, op: Op): void {
   chains.set(id, task);
 }
 
+export async function flushSessions(): Promise<void> {
+  for (;;) {
+    const pending = new Map(chains);
+    await Promise.all(pending.values());
+    if ([...chains].every(([id, task]) => pending.get(id) === task)) return;
+  }
+}
+
 /** Capture the compacted state when it is queued. Later operations get a separate
  *  append batch behind the rewrite and remain counted toward the next compaction. */
 function compact(id: Id): Promise<void> {
@@ -98,14 +106,22 @@ export async function loadSessions(): Promise<void> {
     const id = f.slice(0, -6);
     let ops = 0;
     try {
-      const text = await readFile(join(dir, f), "utf8");
+      const file = join(dir, f);
+      const text = await readFile(file, "utf8");
       for (const line of text.split("\n")) {
         const t = line.trim();
         if (!t) continue;
         let op: Op;
-        try { op = JSON.parse(t) as Op; } catch { continue; } // truncated tail after a crash
-        apply(id, op);
+        try {
+          op = JSON.parse(t) as Op;
+          apply(id, op);
+        } catch { continue; } // A damaged record should not hide subsequent valid records.
         ops++;
+      }
+      // Discarding a malformed tail in memory is insufficient. A later append
+      // would otherwise merge its first valid record with those bytes.
+      if (text && !text.endsWith("\n")) {
+        await appendFile(file, "\n").catch((err) => writeFailed(id, err));
       }
     } catch (err) {
       console.warn(`[sessions] не прочитан ${f}`, err);
