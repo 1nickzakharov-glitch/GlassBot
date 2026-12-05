@@ -61,7 +61,7 @@ The compact format is `GH3-…`. GlassBot also reads existing `GH1-…` and `GH2
 
 ## Data and permissions
 
-Agent profiles, chats, and schedules are stored locally under `~/.glasshouse`, the original data-directory name. Set `--data-dir` for a separate profile. Existing installations keep their data, card formats, and keys after the rename. The daemon listens on loopback. When you use a remote model, the request context goes to that provider. Card confirmations move between installations only when people share them.
+Agent profiles, chats, and schedules are stored locally under `~/.glasshouse`, the original data-directory name. Set `--data-dir` for a separate profile. Existing installations keep their data, card formats, and keys after the rename. The daemon listens on loopback. API keys use the macOS Keychain on macOS and a local file on Linux and Windows. On Windows the file inherits the permissions of the data directory. When you use a remote model, the request context goes to that provider. Card confirmations move between installations only when people share them.
 
 The approval UI integrates with the Claude Code tool protocol. Other CLI adapters use their own restrictions and reporting. The run log shows the events the adapter reports. Text-only schedules and automatic handoffs avoid real tool-enabled CLI runs. See [provider notes](docs/providers.md) for integration details.
 

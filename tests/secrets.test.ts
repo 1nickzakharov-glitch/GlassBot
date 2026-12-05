@@ -26,9 +26,9 @@ test("file store: set → get → delete", async () => {
   assert.equal(await getSecret("never-set"), null);
   assert.equal(await hasSecret("never-set"), false);
 
-  // on disk: one JSON object, readable by the owner only
+  // Windows uses the containing directory ACL; stat.mode only describes POSIX permissions there.
   assert.deepEqual(JSON.parse(readFileSync(file(), "utf8")), { custom: "sk-test-123" });
-  assert.equal(statSync(file()).mode & 0o777, 0o600);
+  if (process.platform !== "win32") assert.equal(statSync(file()).mode & 0o777, 0o600);
 
   await setSecret("openai", "sk-other");
   assert.deepEqual(JSON.parse(readFileSync(file(), "utf8")), { custom: "sk-test-123", openai: "sk-other" });

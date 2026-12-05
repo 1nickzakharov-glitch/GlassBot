@@ -143,10 +143,10 @@ test("listSessions: pinned first, then the most recently updated", () => {
   const a = chat("A");
   const b = chat("B");
   const c = chat("C");
-  // A, B, C are created in this order; `at` keeps the order deterministic
-  touchSession(a.id, { at: 3_000 });
-  touchSession(b.id, { at: 2_000 });
-  touchSession(c.id, { at: 1_000 });
+  const start = Math.max(a.createdAt, b.createdAt, c.createdAt);
+  touchSession(a.id, { at: start + 3 });
+  touchSession(b.id, { at: start + 2 });
+  touchSession(c.id, { at: start + 1 });
   const recent = [a.id, b.id, c.id];
   const order = (): string[] => listSessions().map((s) => s.id);
   const position = (id: string): number => order().indexOf(id);
