@@ -1,206 +1,190 @@
-import AppKit
 import SwiftUI
+import WebKit
 
 @main struct Mac: App {
+  @StateObject var client = LocalWindow()
   var body: some Scene {
-    WindowGroup("GlassBot") { Desktop().preferredColorScheme(.dark) }.defaultSize(
-      width: 1080, height: 730)
-  }
-}
-struct Desktop: View {
-  @State var data = Directory.starters
-  @State var agent = "agent_assistant"
-  @State var chat: String?
-  @State var query = ""
-  @State var drafts: [String: String] = [:]
-  @State var error: String?
-  @State var busy = false
-  @State var creating = false
-  @State var title = ""
-  @State var connected = false
-  @Environment(\.scenePhase) var phase
-  var active: Conversation? { data.chats.first { $0.id == chat } }
-  var current: Profile? { chat == nil ? data.profile(agent) : data.profile(active?.agent) }
-  var key: String { chat ?? agent }
-  var endpoint: URL {
-    let file = FileManager.default.homeDirectoryForCurrentUser.appending(
-      path: ".glasshouse/run.json")
-    let run = (try? Data(contentsOf: file)).flatMap {
-      try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
-    }
-    return URL(string: "http://127.0.0.1:\(run?["port"] as? Int ?? 4317)")!
-  }
-  var body: some View {
-    HStack(spacing: 0) {
-      ScrollView {
-        VStack(alignment: .leading, spacing: 7) {
-          HStack {
-            Text("GlassBot").font(.title.bold())
-            Spacer()
-            Button {
-              creating = true
-            } label: {
-              Image(systemName: "square.and.pencil").font(.title3)
-            }.help("Создать чат").disabled(current == nil || !connected)
-          }.padding(.bottom, 10)
-          HStack {
-            Image(systemName: "magnifyingglass")
-            TextField("Поиск", text: $query).textFieldStyle(.plain)
-          }.padding(9).background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
-          header("Агенты")
+    Window("GlassBot", id: "glassbot") {
+      ZStack {
+        Browser(client: client)
+        if client.failed {
+          ContentUnavailableView {
+            Label("Нет связи с GlassBot", systemImage: "macwindow")
+          } description: {
+            Text("Запустите GlassBot.command в папке apple.")
+          } actions: {
+            Button("Повторить") { client.start() }
+          }
+          .background(.background)
+        }
+      }.frame(minWidth: 740, minHeight: 540).onAppear { client.start() }
+    }.defaultSize(width: 1180, height: 780)
+      .commands {
+        CommandGroup(replacing: .newItem) {
+          Button("Новый чат") { client.command("new") }.keyboardShortcut("n")
+          Button("Поиск в чатах") { client.command("search") }.keyboardShortcut("f")
+          Button("Обновить") { client.start() }.keyboardShortcut("r")
+        }
+        CommandGroup(replacing: .appSettings) {
+          Button("Настройки…") { client.command("settings") }.keyboardShortcut(",")
+        }
+        CommandMenu("Разделы") {
           ForEach(
-            data.agents.filter {
-              query.isEmpty || $0.face.name.localizedCaseInsensitiveContains(query)
-            }
-          ) { p in
-            Button {
-              select(p.id, data.chats.first { $0.agent == p.id }?.id)
-            } label: {
-              AgentRow(person: p).padding(6).background(
-                current?.id == p.id && chat == nil ? Color.white.opacity(0.10) : .clear,
-                in: RoundedRectangle(cornerRadius: 12))
-            }
+            Array(
+              ["Чаты", "Агенты", "Активность", "Расписания", "Навыки", "Подключения"].enumerated()),
+            id: \.offset
+          ) { i, name in
+            Button(name) {
+              client.command(
+                ["chats", "agents", "activity", "routines", "skills", "connections"][i])
+            }.keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
           }
-          header("Чаты")
-          ForEach(
-            data.chats.filter {
-              query.isEmpty || ($0.title + $0.preview).localizedCaseInsensitiveContains(query)
-            }
-          ) { c in
-            Button {
-              select(c.agent ?? "", c.id)
-            } label: {
-              ChatRow(chat: c, person: data.profile(c.agent)).padding(6).background(
-                chat == c.id ? Color.blue.opacity(0.25) : .clear,
-                in: RoundedRectangle(cornerRadius: 12))
-            }
-          }
-        }.padding(18)
-      }.safeAreaInset(edge: .bottom) {
-        Button {
-          NSWorkspace.shared.open(endpoint)
-        } label: {
-          Label("Полная версия и настройки", systemImage: "slider.horizontal.3").padding(16).frame(
-            maxWidth: .infinity)
-        }.background(.bar)
-      }.frame(width: 286).background(Color(white:0.115)).buttonStyle(.plain)
-      Divider()
-      VStack(spacing: 0) {
-        HStack {
-          if let current {
-            Buddy(face: current.face, busy: active?.active == true).frame(width: 38, height: 38)
-          }
-          VStack(alignment: .leading, spacing: 3) {
-            Text(active?.title ?? current?.face.name ?? "GlassBot").font(.title3.bold())
-            Text(active?.active == true ? active!.detail : current?.role ?? "Общая комната").font(
-              .subheadline
-            ).foregroundStyle(.secondary)
-          }
-          Spacer()
-          Label(connected ? "На связи" : "Нет связи", systemImage: "circle.fill").font(.caption)
-            .foregroundStyle(connected ? Color.mint : .orange)
-        }.padding(20)
-        Divider()
-        Transcript(data: data, profile: current)
-        if let error { Text(error).foregroundStyle(.orange).padding(8) }
-        Composer(
-          text: Binding(get: { drafts[key] ?? "" }, set: { drafts[key] = $0 }),
-          prompt: "Сообщение · " + (current?.face.name ?? "Комната"), waiting: busy || !connected
-        ) {
-          Task { await request("send") }
-        }.padding(20).frame(maxWidth: 760)
-      }.background(Color(white: 0.075))
-    }.frame(minWidth: 800, minHeight: 580)
-      .alert("Новый чат", isPresented: $creating) {
-        TextField("Название", text: $title)
-        Button("Создать") { Task { await request("new") } }.disabled(
-          title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        Button("Отмена", role: .cancel) {}
-      }
-      .task(id: phase) {
-        #if DEBUG
-          if let out = ProcessInfo.processInfo.environment["GLASSBOT_RENDER"] {
-            data = .sample
-            chat = "0"
-            connected = true
-            try? await Task.sleep(for: .milliseconds(900))
-            if !Task.isCancelled { renderSamples(out) }
-            return
-          }
-        #endif
-        while !Task.isCancelled {
-          if !busy { await request("read") }
-          try? await Task.sleep(
-            for: .seconds(phase == .active ? (active?.active == true ? 1 : 4) : 15))
         }
       }
   }
-  func header(_ s: String) -> some View {
-    Text(s).font(.headline).foregroundStyle(.secondary).padding(.top, 12).padding(.leading, 8)
+}
+struct Browser: NSViewRepresentable {
+  let client: LocalWindow
+  func makeNSView(context: Context) -> WKWebView { client.web }
+  func updateNSView(_ view: WKWebView, context: Context) {}
+}
+@MainActor
+final class LocalWindow: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate,
+  WKDownloadDelegate
+{
+  let web = WKWebView()
+  @Published var failed = false
+  var endpoint: URL?
+  var attempt: Task<Void, Never>?
+  override init() {
+    super.init()
+    web.appearance = NSAppearance(named: .aqua)
+    web.navigationDelegate = self
+    web.uiDelegate = self
+    web.allowsMagnification = true
   }
-  @State private var version = 0
-  func select(_ target: String, _ id: String?) {
-    guard !busy else { return }
-    version += 1
-    chat = id
-    agent = target
-    data.messages = []
-    Task { await request("read") }
-  }
-  func request(_ action: String) async {
-    version += 1
-    let start = version
-    let origin = key
-    if action != "read" { busy = true }
-    defer { if action != "read" { busy = false } }
-    var fields = ["action": action, "agent": agent]
-    if action != "new" { fields["session"] = chat }
-    if action == "new" { fields["title"] = title }
-    if action == "send" { fields["text"] = drafts[key] }
-    var req = URLRequest(url: endpoint.appending(path: "api/companion"), timeoutInterval: 6)
-    req.httpMethod = "POST"
-    req.setValue("1", forHTTPHeaderField: "x-glasshouse-request")
-    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    do {
-      req.httpBody = try JSONEncoder().encode(fields)
-      let (bytes, res) = try await URLSession.shared.data(for: req)
-      guard start == version else { return }
-      guard (res as? HTTPURLResponse)?.statusCode == 200 else {
-        error = "Чат недоступен. Обновите выбор."
-        chat = nil
-        data.messages = []
-        return
+  func start() {
+    failed = false
+    attempt?.cancel()
+    attempt = Task {
+      for _ in 0..<24 {
+        guard !Task.isCancelled else { return }
+        let file = FileManager.default.homeDirectoryForCurrentUser.appending(
+          path: ".glasshouse/run.json")
+        var port = 4317
+        if let data = try? Data(contentsOf: file),
+          let run = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let number = run["port"] as? Int
+        {
+          port = number
+        }
+        #if DEBUG
+          if let override = ProcessInfo.processInfo.environment["GLASSBOT_PREVIEW_PORT"].flatMap(
+            Int.init)
+          {
+            port = override
+          }
+        #endif
+        if (1...65535).contains(port), let url = URL(string: "http://127.0.0.1:\(port)"),
+          let (bytes, _) = try? await URLSession.shared.data(
+            for: URLRequest(url: url.appending(path: "api/health"), timeoutInterval: 1)),
+          let info = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+          info["app"] as? String == "glasshouse"
+        {
+          endpoint = url
+          web.load(URLRequest(url: url))
+          return
+        }
+        try? await Task.sleep(for: .milliseconds(350))
       }
-      let response = try JSONDecoder().decode(Directory.self, from: bytes)
-      data = response
-      chat = response.selected
-      connected = true
-      error = nil
-      if action == "send" { drafts[origin] = "" }
-      if action == "new" { title = "" }
-      if chat == nil && data.profile(agent) == nil { agent = data.agents.first?.id ?? "" }
-    } catch {
-      if start == version && !Task.isCancelled {
-        connected = false
-        self.error = "Запустите GlassBot на этом Mac · npm start"
-      }
+      failed = true
     }
   }
+  func command(_ name: String) {
+    web.callAsyncJavaScript(
+      "window.dispatchEvent(new CustomEvent('glassbot-command',{detail:name}))",
+      arguments: ["name": name], in: nil, in: .page, completionHandler: nil)
+  }
+  func webView(
+    _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+    decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+  ) {
+    guard let url = action.request.url else {
+      decisionHandler(.cancel)
+      return
+    }
+    if action.shouldPerformDownload && ["blob", "data"].contains(url.scheme ?? "") {
+      decisionHandler(.download)
+      return
+    }
+    if action.targetFrame?.isMainFrame == false
+      || (action.targetFrame != nil && url.host == "127.0.0.1" && url.port == endpoint?.port
+        && url.scheme == "http")
+    {
+      decisionHandler(.allow)
+      return
+    }
+    if ["https", "http", "mailto"].contains(url.scheme ?? "")
+      && (action.navigationType == .linkActivated || action.targetFrame == nil)
+    {
+      NSWorkspace.shared.open(url)
+    }
+    decisionHandler(.cancel)
+  }
+  func webView(
+    _ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload
+  ) { download.delegate = self }
+  func download(
+    _ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String,
+    completionHandler: @escaping (URL?) -> Void
+  ) {
+    let panel = NSSavePanel()
+    panel.nameFieldStringValue = suggestedFilename
+    panel.begin { result in completionHandler(result == .OK ? panel.url : nil) }
+  }
+  func webView(
+    _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+    initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void
+  ) {
+    let panel = NSOpenPanel()
+    panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+    panel.begin { result in completionHandler(result == .OK ? panel.urls : nil) }
+  }
+  func webView(
+    _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+    withError error: Error
+  ) { if (error as NSError).code != NSURLErrorCancelled { failed = true } }
+  #if DEBUG
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+      guard let out = ProcessInfo.processInfo.environment["GLASSBOT_RENDER"],
+        ProcessInfo.processInfo.environment["GLASSBOT_PREVIEW_PORT"] != nil
+      else { return }
+      Task {
+        for _ in 0..<25 {
+          try? await Task.sleep(for: .milliseconds(300))
+          if (try? await webView.evaluateJavaScript("!!document.querySelector('.chat-head')"))
+            as? Bool == true
+          {
+            break
+          }
+        }
+        try? await Task.sleep(for: .milliseconds(700))
+        if let img = try? await webView.takeSnapshot(configuration: nil),
+          let data = img.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data)
+        {
+          try? bitmap.representation(using: .png, properties: [:])?.write(
+            to: URL(fileURLWithPath: out).appending(path: "Original-Mac.png"))
+        }
+        renderWatch(out)
+      }
+    }
+  #endif
 }
-
 #if DEBUG
-  @MainActor func renderSamples(_ out: String) {
-    guard
-      let view = NSApp.windows.first(where: { $0.contentView?.bounds.width ?? 0 > 700 })?
-        .contentView
-    else { return }
+  @MainActor func renderWatch(_ out: String) {
     func save(_ bitmap: NSBitmapImageRep, _ file: String) {
       try? bitmap.representation(using: .png, properties: [:])?.write(
         to: URL(fileURLWithPath: out).appending(path: file + ".png"))
-    }
-    if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-      view.cacheDisplay(in: view.bounds, to: bitmap)
-      save(bitmap, "Mac")
     }
     let people = Directory.starters.agents
     let watch = HStack(spacing: 22) {
@@ -212,7 +196,8 @@ struct Desktop: View {
           WristPanel(
             person: people[i],
             caption: ["План на сегодня", "Агент работает…", "Ближайшее · 14:00"][i], busy: i == 1,
-            choose: {}, talk: {}, record: {}, more: {})
+            choose: {}, talk: {}, record: {}, more: {}, details: {}, count: i == 1 ? 2 : 0,
+            reminder: i == 2)
         }.padding(.horizontal, 9).padding(.vertical, 6).frame(width: 162, height: 197).background(
           .black, in: RoundedRectangle(cornerRadius: 36)
         ).overlay(RoundedRectangle(cornerRadius: 36).stroke(.white.opacity(0.18), lineWidth: 2))
@@ -220,7 +205,7 @@ struct Desktop: View {
     }.padding(26).background(Color(white: 0.085)).environment(\.colorScheme, .dark)
     let renderer = ImageRenderer(content: watch)
     renderer.scale = 3
-    if let cg = renderer.cgImage { save(NSBitmapImageRep(cgImage: cg), "Watch") }
+    if let cg = renderer.cgImage { save(NSBitmapImageRep(cgImage: cg), "Watch-4") }
     NSApp.terminate(nil)
   }
 #endif

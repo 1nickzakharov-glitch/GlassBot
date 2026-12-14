@@ -69,10 +69,21 @@ struct Home: View {
           let selected = store.directory.chats.first { $0.id == store.thread }
           WristPanel(
             person: person,
-            caption: pending.last?.result ?? selected?.title ?? next.map {
+            caption: pending.first?.result ?? selected?.title ?? next.map {
               "Ближайшее · " + $0.formatted(date: .omitted, time: .shortened)
             } ?? "Коснитесь для диктовки", busy: !pending.isEmpty, choose: { choosing = true },
-            talk: { dictate("ask") }, record: { recording = true }, more: { menu = true })
+            talk: { dictate("ask") }, record: { recording = true }, more: { menu = true },
+            details: {
+              if let first = pending.first {
+                focused = first.id
+              } else if selected != nil {
+                choosing = true
+              } else if let next {
+                focused = store.entries.first { $0.due == next }?.id
+              } else {
+                dictate("ask")
+              }
+            }, count: pending.count, reminder: pending.isEmpty && selected == nil && next != nil)
         }
       }
     }

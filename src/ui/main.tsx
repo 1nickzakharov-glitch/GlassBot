@@ -10,3 +10,11 @@ import "./styles/markdown.css";
 import "./styles/views.css";
 
 render(<App />, document.getElementById("app")!);
+
+import {newChat,setView,ui,VIEWS} from "./state/store.ts";
+window.addEventListener("glassbot-command",event=>{
+  const command=(event as CustomEvent).detail;
+  if(command==="new") void newChat();
+  else if(command==="search"){setView("chats");ui.sidebarOpen.value=true; requestAnimationFrame(()=>document.querySelector<HTMLInputElement>(".sidebar-search input")?.focus());}
+  else if(command==="settings" || VIEWS.some(v=>v.id===command))setView(command);
+});

@@ -6,13 +6,8 @@ import UserNotifications
   @Environment(\.scenePhase) var phase
   var body: some Scene {
     WindowGroup {
-      Shell(link: link)
-        .task {
-          #if DEBUG
-            if ProcessInfo.processInfo.environment["GLASSBOT_RENDER"] == "1" { await examples() }
-          #endif
-        }
-        .preferredColorScheme(.dark)
+      Workspace(link: link)
+        .preferredColorScheme(.light)
         .task(id: phase) {
           while phase == .active && !Task.isCancelled {
             link.sync()
@@ -30,20 +25,66 @@ import UserNotifications
     }
   }
 }
-struct Shell: View {
+struct Workspace: View {
   @ObservedObject var link: LinkStore
-  @State var page = 0
+  @State private var page = 0
+  @State private var connect = false
+  let pages = [
+    ("agents", "Управление агентами", "person.2"), ("activity", "Активность", "waveform.path.ecg"),
+    ("routines", "Расписания", "calendar"), ("skills", "Навыки", "sparkles"),
+    ("connections", "Модели", "cpu"), ("settings", "Настройки", "gearshape"),
+  ]
   var body: some View {
     TabView(selection: $page) {
       NavigationStack { Dashboard(link: link) }.tabItem {
         Label("Агент", systemImage: "face.smiling")
       }.tag(0)
       NavigationStack { Inbox(link: link) }.tabItem {
-        Label("Чаты", systemImage: "bubble.left.and.bubble.right.fill")
+        Label("Чаты", systemImage: "bubble.left.and.bubble.right")
       }.tag(1)
-      NavigationStack { History(store: link) }.tabItem { Label("История", systemImage: "clock") }
-        .tag(2)
-    }
+      NavigationStack {
+        List {
+          Section {
+            NavigationLink {
+              History(store: link)
+            } label: {
+              Label("История записей", systemImage: "clock")
+            }
+            Button {
+              connect = true
+            } label: {
+              Label("Mac и Apple Watch", systemImage: "applewatch")
+            }.tint(.primary)
+          } footer: {
+            Text(link.watchState)
+          }
+          if link.fullAccess && link.macOnline {
+            Section("GlassBot на Mac") {
+              ForEach(pages, id: \.0) { page in
+                NavigationLink {
+                  PhoneWeb(link: link, section: page.0).toolbar(.hidden, for: .tabBar)
+                    .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                  Label(page.1, systemImage: page.2)
+                }
+              }
+            }
+          } else {
+            Section {
+              Button(link.pairing == nil ? "Подключить Mac" : "Проверить подключение") {
+                if link.pairing == nil { connect = true } else { link.sync(force: true) }
+              }
+            } footer: {
+              Text(
+                "Управление агентами, моделями и расписаниями доступно с ключом полного доступа.")
+            }
+          }
+        }.navigationTitle("Ещё")
+      }.tabItem { Label("Ещё", systemImage: "ellipsis") }.tag(2)
+    }.sheet(isPresented: $connect) { Connections(link: link) }
+      #if targetEnvironment(simulator) && DEBUG
+        .onAppear { page = Int(ProcessInfo.processInfo.environment["GB_TAB"] ?? "0") ?? 0 }
+      #endif
   }
 }
 private enum Panel: String, Identifiable {
@@ -73,97 +114,108 @@ private struct Dashboard: View {
     return "GlassBot"
   }
   var body: some View {
-    VStack(spacing: 0) {
-      Spacer(minLength: 12)
-      VStack(spacing: 12) {
-        Text(heading.uppercased()).font(.system(size: 12, weight: .semibold, design: .monospaced))
-          .tracking(1.7)
-          .padding(.vertical, 6).padding(.horizontal, 13).foregroundStyle(.mint).background(
-            .mint.opacity(0.13), in: Capsule())
-        if let last = link.entries.first(where: { $0.kind != "ask" || $0.agent == link.current?.id }
-        ) {
-          NavigationLink {
-            History(store: link)
-          } label: {
-            VStack(spacing: 6) {
-              Text(last.kind == "ask" ? last.result : last.text).lineLimit(3).font(
-                .title3.weight(.medium))
-              if last.due != nil { Text(last.statusText).foregroundStyle(.secondary) }
-              if last.kind == "audio" { Text("Открыть запись").foregroundStyle(.secondary) }
+    GeometryReader { frame in
+      ScrollView {
+        VStack(spacing: 0) {
+          Spacer(minLength: 12)
+          VStack(spacing: 12) {
+            Text(heading.uppercased()).font(
+              .system(size: 12, weight: .semibold, design: .monospaced)
+            )
+            .tracking(1.7)
+            .padding(.vertical, 6).padding(.horizontal, 13).foregroundStyle(.mint).background(
+              .mint.opacity(0.13), in: Capsule())
+            if let last = link.entries.first(where: {
+              $0.kind != "ask" || $0.agent == link.current?.id
             }
-          }.buttonStyle(.plain)
-        } else {
-          Text("Что запомним?").font(.system(.largeTitle, design: .rounded, weight: .semibold))
-            .minimumScaleFactor(0.7).lineLimit(1)
-        }
-      }.multilineTextAlignment(.center).padding(.horizontal, 24)
-      Spacer(minLength: 16)
-      TabView(selection: Binding(get: { link.current?.id ?? "" }, set: { link.choose($0) })) {
-        ForEach(link.directory.agents) { p in
-          VStack(spacing: 5) {
-            Button {
-              panel = .ask
-            } label: {
-              Buddy(face: p.face, busy: busy).frame(maxWidth: 204, maxHeight: 204).contentShape(
-                Circle())
-            }.buttonStyle(.plain).accessibilityLabel("Поручить · " + p.face.name)
-            Text(p.face.name).font(.title3.bold())
-            Text(p.role).multilineTextAlignment(.center).font(.footnote).lineLimit(2)
-              .foregroundStyle(.secondary)
-          }.padding(.bottom, 34).tag(p.id)
-        }
-      }.tabViewStyle(.page(indexDisplayMode: .automatic)).frame(minHeight: 170, maxHeight: 300)
-      Spacer(minLength: 20)
-      HStack(alignment: .top, spacing: 18) {
-        action(.note, "Заметка", "note.text", .mint)
-        action(.audio, "Запись", "waveform", .yellow)
-        action(.reminder, "Напомнить", "bell.fill", .orange)
-      }
-      Button {
-        panel = link.pairing == nil ? .settings : .ask
-      } label: {
-        Label(
-          link.pairing == nil ? "Подключить Mac" : "Поручить агенту",
-          systemImage: link.pairing == nil ? "macbook" : "bubble.fill"
-        )
-        .font(.headline).frame(maxWidth: .infinity, minHeight: 54).background(
-          Color.blue.gradient, in: Capsule())
-      }.buttonStyle(.plain).padding(.top, 28)
-      Text(
-        link.pairing == nil
-          ? "Заметки и напоминания работают без Mac"
-          : link.directory.chats.first(where: { $0.id == link.thread })?.title ?? link.face.name
-      )
-      .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(
-        .vertical, 12)
-    }.padding(.horizontal, 22).padding(.bottom, 10)
-      .toolbar {
-        ToolbarItem(placement: .topBarLeading) {
+            ) {
+              NavigationLink {
+                History(store: link)
+              } label: {
+                VStack(spacing: 6) {
+                  Text(last.kind == "ask" ? last.result : last.text).lineLimit(3).font(
+                    .title3.weight(.medium))
+                  if last.due != nil { Text(last.statusText).foregroundStyle(.secondary) }
+                  if last.kind == "audio" { Text("Открыть запись").foregroundStyle(.secondary) }
+                }
+              }.buttonStyle(.plain)
+            } else {
+              Text("Чем помочь?").font(.system(.largeTitle, design: .rounded, weight: .semibold))
+                .minimumScaleFactor(0.7).lineLimit(1)
+            }
+          }.multilineTextAlignment(.center).padding(.horizontal, 24)
+          Spacer(minLength: 16)
+          TabView(selection: Binding(get: { link.current?.id ?? "" }, set: { link.choose($0) })) {
+            ForEach(link.directory.agents) { p in
+              VStack(spacing: 5) {
+                Button {
+                  panel = .ask
+                } label: {
+                  Buddy(face: p.face, busy: busy).frame(maxWidth: 164, maxHeight: 164).contentShape(
+                    Circle())
+                }.buttonStyle(.plain).accessibilityLabel("Поручить · " + p.face.name)
+                Text(p.face.name).font(.title3.bold())
+                Text(p.role).multilineTextAlignment(.center).font(.footnote).lineLimit(2)
+                  .foregroundStyle(.secondary)
+              }.padding(.bottom, 34).tag(p.id)
+            }
+          }.tabViewStyle(.page(indexDisplayMode: .automatic)).indexViewStyle(
+            .page(backgroundDisplayMode: .always)
+          ).frame(height: 272)
+          Spacer(minLength: 20)
+          HStack(alignment: .top, spacing: 18) {
+            action(.note, "Заметка", "note.text", .teal)
+            action(.audio, "Запись", "waveform", .indigo)
+            action(.reminder, "Напомнить", "bell.fill", .orange)
+          }
           Button {
-            panel = .settings
+            panel = .ask
           } label: {
-            HStack(spacing: 7) {
-              Circle().fill(link.macOnline ? Color.mint : .secondary).frame(width: 7, height: 7)
-              Text(
-                link.pairing == nil
-                  ? "На устройстве" : link.macOnline ? "Mac на связи" : "Mac недоступен"
-              ).font(.subheadline)
-            }
-          }.tint(.primary)
-        }
+            Label(
+              "Поручить агенту",
+              systemImage: "bubble.fill"
+            )
+            .font(.headline).frame(maxWidth: .infinity, minHeight: 54).background(
+              Color.blue.gradient, in: Capsule()
+            ).foregroundStyle(.white)
+          }.buttonStyle(.plain).padding(.top, 28)
+          Text(
+            link.pairing == nil
+              ? "Заметки и напоминания работают без Mac"
+              : link.directory.chats.first(where: { $0.id == link.thread })?.title ?? link.face.name
+          )
+          .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(
+            .vertical, 12)
+        }.padding(.horizontal, 22).padding(.bottom, 10).frame(minHeight: frame.size.height)
+      }.scrollBounceBehavior(.basedOnSize)
+    }
+    .toolbar {
+      ToolbarItem(placement: .topBarLeading) {
+        Button {
+          panel = .settings
+        } label: {
+          HStack(spacing: 7) {
+            Circle().fill(link.macOnline ? Color.mint : .secondary).frame(width: 7, height: 7)
+            Text(
+              link.pairing == nil
+                ? "Подключить Mac" : link.macOnline ? "Mac на связи" : "Mac недоступен"
+            ).font(.subheadline)
+          }
+        }.tint(.primary)
+      }
 
+    }
+    .animation(reduce ? nil : .smooth, value: link.entries.first?.id)
+    .sensoryFeedback(.selection, trigger: panel)
+    .sensoryFeedback(.success, trigger: saved)
+    .sheet(item: $panel, onDismiss: { text = "" }) { mode in
+      switch mode {
+      case .settings: Connections(link: link).presentationDetents([.medium, .large])
+      case .audio:
+        Recorder(store: link).presentationDetents([.medium]).presentationDragIndicator(.visible)
+      default: editor(mode)
       }
-      .animation(reduce ? nil : .smooth, value: link.entries.first?.id)
-      .sensoryFeedback(.selection, trigger: panel)
-      .sensoryFeedback(.success, trigger: saved)
-      .sheet(item: $panel, onDismiss: { text = "" }) { mode in
-        switch mode {
-        case .settings: Connections(link: link).presentationDetents([.medium, .large])
-        case .audio:
-          Recorder(store: link).presentationDetents([.medium]).presentationDragIndicator(.visible)
-        default: editor(mode)
-        }
-      }
+    }
   }
   func action(_ target: Panel, _ label: String, _ icon: String, _ color: Color) -> some View {
     Button {
@@ -264,6 +316,7 @@ private struct Connections: View {
     NavigationStack {
       Form {
         Section {
+          Label(link.watchState, systemImage: "applewatch")
           if let host = link.pairing?.host { Text("Mac · " + host) }
           SecureField("Строка из терминала GlassBot", text: $code).textInputAutocapitalization(
             .never
@@ -291,31 +344,8 @@ private struct Connections: View {
             } catch { self.error = "Проверьте ключ, сеть и запуск GlassBot на Mac." }
           }
         }.disabled(Pairing(code) == nil || checking)
-      }.navigationTitle("Связь с Mac").navigationBarTitleDisplayMode(.inline)
+      }.navigationTitle("Mac и Apple Watch").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Закрыть") { dismiss() }.disabled(checking) }
     }.interactiveDismissDisabled(checking)
   }
 }
-
-#if DEBUG
-  @MainActor private func examples() async {
-    try? await Task.sleep(for: .seconds(1))
-    guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
-    let sample = LinkStore(sample: .sample)
-    let window = UIWindow(windowScene: scene)
-    window.windowLevel = UIWindow.Level(rawValue: -1)
-    window.overrideUserInterfaceStyle = .dark
-    for index in [0, 1] {
-      let controller = UIHostingController(
-        rootView: Shell(link: sample, page: index).preferredColorScheme(.dark))
-      window.rootViewController = controller
-      window.isHidden = false
-      try? await Task.sleep(for: .milliseconds(800))
-      let data = UIGraphicsImageRenderer(bounds: window.bounds).pngData { _ in
-        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-      }
-      try? data.write(to: URL.cachesDirectory.appending(path: "GlassBot-\(index).png"))
-    }
-    window.isHidden = true
-  }
-#endif

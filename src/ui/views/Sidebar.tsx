@@ -63,7 +63,7 @@ function AgentRow({ group }: { group: Group }) {
         <span class="contact-text">
           <span class="contact-row">
             <span class="contact-name u-truncate">{agent.name}</span>
-            <span class="contact-when">{shortWhen(group.at)}</span>
+            <span class="contact-when">{group.at ? shortWhen(group.at) : ""}</span>
           </span>
           <span class="contact-row">
             <span class={`contact-preview u-truncate${unread ? " is-unread" : ""}`}>{inbox?.preview || agent.role}</span>

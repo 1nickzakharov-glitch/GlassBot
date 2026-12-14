@@ -1,3 +1,4 @@
+import { isPhone, phoneRequest } from "./phone.ts";
 // Typed client for the local daemon. Every mutation carries the custom header the server requires.
 import type { Agent, Attachment, BranchInfo, CardPreview, SharedCard, Id, Message, ModelInfo, ProviderInfo, Routine, RoutineRun, Schedule, Session, Settings, Skill, StateSnapshot } from "../../shared/types.ts";
 
@@ -31,7 +32,10 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   }
   let res: Response;
   try {
-    res = await fetch(path, init);
+    if (isPhone) {
+      const response = await phoneRequest(method,path,body);
+      res = new Response(response.json,{status:response.status});
+    } else res = await fetch(path, init);
   } catch (err) {
     throw new ApiError(0, "network", err instanceof Error ? err.message : "Нет связи с приложением");
   }

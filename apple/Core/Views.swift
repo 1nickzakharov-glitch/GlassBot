@@ -70,7 +70,9 @@ import SwiftUI
                       .subheadline.bold()
                     ).foregroundStyle(.secondary)
                   }
-                  Text(line.text).font(.system(size: 16)).lineSpacing(3).textSelection(.enabled)
+                  Text(line.text).foregroundStyle(line.mine ? Color.white : Color.primary).font(
+                    .system(size: 16)
+                  ).lineSpacing(3).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                   if line.state == "error" {
                     Label("Ошибка ответа", systemImage: "exclamationmark.circle").font(.caption)
@@ -106,8 +108,8 @@ import SwiftUI
         .accessibilityLabel("Отправить").disabled(
           waiting || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }.padding(.leading, 18).padding(.trailing, 10).padding(.vertical, 9).background(
-        .white.opacity(0.085), in: RoundedRectangle(cornerRadius: 25)
-      ).overlay(RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.12)))
+        Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 25)
+      ).overlay(RoundedRectangle(cornerRadius: 25).stroke(Color.primary.opacity(0.1)))
     }
   }
 
@@ -120,6 +122,9 @@ struct WristPanel: View {
   var talk: () -> Void
   var record: () -> Void
   var more: () -> Void
+  var details: () -> Void
+  var count: Int
+  var reminder: Bool
   var body: some View {
     VStack(spacing: 3) {
       Button(action: choose) {
@@ -134,9 +139,24 @@ struct WristPanel: View {
         Buddy(face: person.face, busy: busy).frame(maxWidth: .infinity, maxHeight: .infinity)
           .contentShape(Rectangle())
       }.accessibilityLabel("Диктовать")
-      Text(caption).font(.system(size: 12, weight: .medium)).foregroundStyle(
-        busy ? Color.mint : .secondary
-      ).lineLimit(1).minimumScaleFactor(0.7)
+      Button(action: details) {
+        HStack(spacing: 4) {
+          if busy {
+            Image(systemName: "waveform").font(.system(size: 11, weight: .medium)).foregroundStyle(
+              .mint)
+          } else {
+            Image(systemName: reminder ? "bell.fill" : "bubble.left.fill").font(.system(size: 9))
+              .foregroundStyle(reminder ? Color.orange : .secondary)
+          }
+          Text(caption).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(
+            0.75)
+          if count > 1 {
+            Text(String(count)).font(.system(size: 10, weight: .bold)).padding(.horizontal, 4)
+              .background(.mint.opacity(0.18), in: Capsule())
+          }
+        }.foregroundStyle(busy ? Color.mint : .secondary).frame(maxWidth: .infinity, minHeight: 19)
+          .contentShape(Rectangle())
+      }
       HStack(spacing: 8) {
         key("waveform", "Диктофон", .yellow, record)
         key("mic.fill", "Диктовать", .white, talk)
@@ -148,9 +168,13 @@ struct WristPanel: View {
     -> some View
   {
     Button(action: action) {
-      Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(color)
-        .frame(width: 40, height: 36).background(
-          icon == "mic.fill" ? Color.blue : .white.opacity(0.13), in: Capsule())
+      Image(systemName: icon).font(.system(size: icon == "mic.fill" ? 15 : 13, weight: .semibold))
+        .foregroundStyle(color)
+        .frame(width: icon == "mic.fill" ? 39 : 31, height: icon == "mic.fill" ? 32 : 28)
+        .background(
+          icon == "mic.fill" ? Color.blue : .white.opacity(0.13), in: Capsule()
+        )
+        .frame(width: 40, height: 36).contentShape(Rectangle())
     }.accessibilityLabel(label)
   }
 }

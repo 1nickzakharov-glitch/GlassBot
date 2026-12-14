@@ -126,7 +126,8 @@ struct ThreadScreen: View {
           text = ""
         }
       }.padding(12)
-    }.navigationTitle(chat?.title ?? person.face.name).navigationBarTitleDisplayMode(.inline)
+    }.toolbar(.hidden, for: .tabBar).navigationTitle(chat?.title ?? person.face.name)
+      .navigationBarTitleDisplayMode(.inline)
       .onAppear { link.choose(person.id, chat: chat?.id) }
       .task(id: phase) {
         while phase == .active && !Task.isCancelled, let pair = link.pairing {

@@ -8,6 +8,7 @@ struct Reply: Decodable {
   let profile: AgentFace
   var agentId: String?
   var history: Bool?
+  var phoneUI: Bool?
 }
 struct Pairing {
   let host, pin, token: String
@@ -59,13 +60,21 @@ struct Pairing {
     }
     return try await transmit(fields)
   }
+  struct WebReply: Decodable {
+    let status: Int
+    let json: String
+  }
+  func interface(_ body: Data) async throws -> WebReply { try await transmitData(body) }
   private func transmit<T: Decodable>(_ fields: [String: String]) async throws -> T {
+    try await transmitData(JSONEncoder().encode(fields))
+  }
+  private func transmitData<T: Decodable>(_ body: Data) async throws -> T {
     var request = URLRequest(
       url: URL(string: "https://" + host + ":4319/capture")!, timeoutInterval: 15)
     request.httpMethod = "POST"
     request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    request.httpBody = try JSONEncoder().encode(fields)
+    request.httpBody = body
     let session = URLSession(configuration: .ephemeral, delegate: Pin(pin), delegateQueue: nil)
     defer { session.finishTasksAndInvalidate() }
     let (data, response) = try await session.data(for: request)

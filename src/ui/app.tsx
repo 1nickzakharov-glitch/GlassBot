@@ -1,3 +1,4 @@
+import { isPhone } from "./lib/phone.ts";
 // Application root: boot states, the first-run wizard, then the shell (rail, sidebar, chat or a page).
 import { useEffect } from "preact/hooks";
 import type { CSSProperties } from "preact";
@@ -46,7 +47,7 @@ function Rail() {
           const label = t(...VIEW_LABEL[v.id]);
           const attention = v.id === "activity" && pending > 0;
           return (
-            <button key={v.id} type="button" class={`rail-btn tip${on ? " is-active" : ""}`} aria-label={attention ? `${label} · ${pending}` : label} aria-current={on ? "page" : undefined} data-tip={label} data-tip-pos="right" onClick={() => setView(v.id)}>
+            <button key={v.id} type="button" class={`rail-btn tip${on ? " is-active" : ""}`} aria-label={attention ? `${label} · ${pending}` : label} aria-current={on ? "page" : undefined} data-tip={label} data-tip-pos="right" onClick={() => {if(v.id==="chats" && matchMedia("(max-width:720px)").matches){const open=!ui.sidebarOpen.value;setView("chats");ui.sidebarOpen.value=open;}else setView(v.id)}}>
               <Icon name={v.icon} size={19} />
               {attention ? <span class="badge rail-count" aria-hidden="true">{pending > 99 ? "99+" : pending}</span> : null}
               {v.id === "chats" && unread > 0 && !on ? <span class="rail-dot" aria-hidden="true" /> : null}
@@ -71,8 +72,8 @@ function Shell() {
   const drawer = ui.sidebarOpen.value;
   const chats = view === "chats";
   return (
-    <div class={`app${drawer ? " is-sidebar-open" : ""}`}>
-      <Rail />
+    <div class={`app${isPhone ? " phone-page" : ""}${drawer ? " is-sidebar-open" : ""}`}>
+      {!isPhone && <Rail />}
       {drawer ? (
         <button type="button" class="sidebar-scrim" aria-label={t("Close sidebar", "Закрыть список чатов")} onClick={() => (ui.sidebarOpen.value = false)} />
       ) : null}

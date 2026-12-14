@@ -27,6 +27,7 @@
 		82CAC1EE48CCDE9109AC02F4 /* Brief.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9FBC0586B0552226AAAA7B /* Brief.swift */; };
 		84F961D5F36E4E7CB5FA2E4D /* Mac.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABE29EAA73E69980778BE504 /* Mac.swift */; };
 		858EB824E4130076332074EE /* Brief.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9FBC0586B0552226AAAA7B /* Brief.swift */; };
+		85A8F66F68646F706D8BC146 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD2863837F283ED4B66636E8 /* Workspace.swift */; };
 		891F34A26B71368D81224654 /* Samples.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9ED4C19D5D549962DB9AA76 /* Samples.swift */; };
 		95C54BDB6B8140852428E895 /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C93B6D44F12753E3D637997 /* Recorder.swift */; };
 		9A12B88B48CE1D4B8B40B75E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0E5AF41987B234AF3A5614EA /* Assets.xcassets */; };
@@ -101,6 +102,7 @@
 		E0549BC7B92A26976E369E6F /* Shared.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Shared.entitlements; sourceTree = "<group>"; };
 		E4C5ACA3032C9B390BA959DD /* GlassBot.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GlassBot.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E9ED4C19D5D549962DB9AA76 /* Samples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Samples.swift; sourceTree = "<group>"; };
+		FD2863837F283ED4B66636E8 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -180,6 +182,7 @@
 				4C86D853FE27D090BEAF1402 /* Chats.swift */,
 				A8C28765585A88A3CA34215C /* Pairing.swift */,
 				0C8A8E1FA3C85DC1224ECEB8 /* Phone.swift */,
+				FD2863837F283ED4B66636E8 /* Workspace.swift */,
 			);
 			path = Phone;
 			sourceTree = "<group>";
@@ -201,6 +204,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 44FEBBBA94BC7214EEFE27CD /* Build configuration list for PBXNativeTarget "GlassBot" */;
 			buildPhases = (
+				3B1ECF4E8201E178A7312E2C /* Bundle original GlassBot interface */,
 				8A29A75CDA9BEE95F58A7CCD /* Sources */,
 				3CED23B19E89F083D1E1DBF6 /* Resources */,
 				2434D646BF78156F6DE1399D /* Embed Watch Content */,
@@ -332,6 +336,28 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		3B1ECF4E8201E178A7312E2C /* Bundle original GlassBot interface */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle original GlassBot interface";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nexport PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"\ncd \"$SRCROOT/..\"\nmkdir -p \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nnode scripts/build-phone.mjs \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GlassBot.html\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		6E1CC95F0281A2BD2A0F1580 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -367,6 +393,7 @@
 				519E5600E1D7D64F49B80242 /* Recorder.swift in Sources */,
 				80E905FE8707F07E0D245DC5 /* Samples.swift in Sources */,
 				3A9D39CF8F87BF94C376673F /* Views.swift in Sources */,
+				85A8F66F68646F706D8BC146 /* Workspace.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -406,6 +433,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Передача поручений вашему GlassBot на Mac.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Запись голосовых заметок по вашему нажатию.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -454,7 +482,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -531,7 +559,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 5;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -634,6 +662,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Передача поручений вашему GlassBot на Mac.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Запись голосовых заметок по вашему нажатию.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

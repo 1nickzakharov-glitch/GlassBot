@@ -10,7 +10,7 @@ import { X509Certificate } from "node:crypto";
 import { spawn } from "node:child_process";
 const root = await bootDaemon();
 await registerOfflineProviders();
-const server = wristServer("127.0.0.1", "agent_assistant", 4319, false, "agent_engineer");
+const server = wristServer("127.0.0.1", "agent_assistant", 4319, false, "agent_engineer", true);
 try {
   await once(server,"listening");
   const folder = join(root,"watch");
@@ -29,6 +29,11 @@ do {
   exit(1)
 } catch { print("Wrong pin rejected") }
 let preview = try await pair.post(Capture(kind:"profile",text:""))
+let snapshot = try await pair.interface(JSONSerialization.data(withJSONObject:["kind":"interface","method":"GET","path":"/api/state"]))
+guard preview.phoneUI == true, snapshot.status == 200,
+      let state = try JSONSerialization.jsonObject(with:Data(snapshot.json.utf8)) as? [String:Any],
+      state["agents"] != nil, state["sessions"] != nil else {exit(1)}
+print("iPhone workspace OK")
 guard preview.profile.shape == AgentFace.starter.shape,
       preview.profile.eyes == AgentFace.starter.eyes,
       preview.profile.color == AgentFace.starter.color else { exit(1) }

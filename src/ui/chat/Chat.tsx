@@ -322,7 +322,8 @@ function Chat({ session }: { session: Session }) {
   useLayoutEffect(() => {
     const el = streamRef.current;
     if (!el) return;
-    if (stick.current) el.scrollTop = el.scrollHeight;
+    if (!messages.length) el.scrollTop = 0;
+    else if (stick.current) el.scrollTop = el.scrollHeight;
     else setCanJump(true);
   }, [messages.length, tailSize]);
 

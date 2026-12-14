@@ -1,3 +1,4 @@
+import { isPhone, phoneRequest, phoneSection } from "../lib/phone.ts";
 // All client state lives in signals. The daemon is the source of truth: the store mirrors it,
 // applies the event stream and exposes a handful of commands the views call.
 import { batch, computed, signal } from "@preact/signals";
@@ -341,6 +342,26 @@ let events: EventSource | null = null;
 let connects = 0;
 
 export function openEvents(since: number): void {
+  if(isPhone) {
+    let seq=since;
+    const poll=async()=>{
+      try {
+        if (!document.hidden) {
+          const r = await phoneRequest("GET","/api/events?since="+seq);
+          if(r.status!==200) throw Error("offline");
+          const page=JSON.parse(r.json) as {events: RunEvent[];seq:number};
+          if (page.seq < seq || !ui.connected.value) await resync();
+          else for(const e of page.events) applyEvent(e);
+          seq=page.seq;
+          ui.connected.value=true;
+          if(Object.keys(data.runs.value).length && ui.activeId.value) await loadMessages(ui.activeId.value);
+        }
+      } catch {ui.connected.value=false}
+      finally {setTimeout(poll,Object.keys(data.runs.value).length?900:3500)}
+    };
+    setTimeout(poll,900);
+    return;
+  }
   events?.close();
   events = new EventSource(`/api/events?since=${since}`);
   events.onopen = () => {
@@ -438,6 +459,10 @@ export async function boot(): Promise<void> {
     applyAppearance(s.settings);
     ui.booted.value = true;
     openEvents(s.eventSeq);
+    if (isPhone && phoneSection && (phoneSection === "settings" || VIEWS.some(v=>v.id===phoneSection))) {
+      setView(phoneSection as View);
+      return;
+    }
     const remembered = localStorage.getItem("glasshouse.active");
     const target = remembered && s.sessions.some((x) => x.id === remembered) ? remembered : null;
     if (target) await openSession(target);
@@ -506,6 +531,7 @@ export async function send(text: string, attachments: Attachment[] = []): Promis
   const expectedParent = list.length ? list[list.length - 1]!.id : null;
   try {
     await api.send(id, { text, attachments: attachments.length ? attachments : undefined, expectedParent });
+    if (isPhone) await resync();
     return true;
   } catch (err) {
     if (err instanceof ApiError && err.status === 409) {

@@ -79,7 +79,29 @@ struct Capture: Codable, Identifiable {
   #if os(iOS)
     @Published var pairing = Pairing.load()
     @Published var macOnline = false
+    @Published var fullAccess = false
     @Published var historyAccess = false
+    @Published var watchState = "Проверка связи…"
+    func watchStatus() {
+      let session = WCSession.default
+      guard session.activationState == .activated else { return }
+      watchState =
+        !session.isPaired
+        ? "Нет сопряжённых часов"
+        : !session.isWatchAppInstalled
+          ? "Часы в паре · GlassBot не установлен"
+          : session.isReachable ? "GlassBot на связи" : "GlassBot установлен · откройте на часах"
+      #if DEBUG
+        if ProcessInfo.processInfo.environment["GLASSBOT_RENDER"] == "1" {
+          try? watchState.write(
+            to: URL.cachesDirectory.appending(path: "watch-state.txt"), atomically: true,
+            encoding: .utf8)
+        }
+      #endif
+    }
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+      Task { @MainActor in self.watchStatus() }
+    }
     private var nextProfile = Date.distantPast
     private var sending = Set<UUID>()
     private var retryAfter: [UUID: Date] = [:]
@@ -193,6 +215,7 @@ struct Capture: Codable, Identifiable {
             let response = try await pairing.post(Capture(kind: "profile", text: ""))
             if self.pairing?.token == pairing.token {
               macOnline = true
+              fullAccess = response.phoneUI == true
               historyAccess = response.history == true
               if !historyAccess, let id = response.agentId {
                 replace(
@@ -287,7 +310,10 @@ struct Capture: Codable, Identifiable {
       #if os(watchOS)
         self.session(session, didReceiveApplicationContext: session.receivedApplicationContext)
       #else
-        Task { @MainActor in self.updateFace(self.face) }
+        Task { @MainActor in
+          self.watchStatus()
+          self.updateFace(self.face)
+        }
       #endif
       Task { @MainActor in self.sync() }
     }
@@ -326,7 +352,10 @@ struct Capture: Codable, Identifiable {
   }
   #if os(iOS)
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
-      Task { @MainActor in self.updateFace(self.face) }
+      Task { @MainActor in
+        self.watchStatus()
+        self.updateFace(self.face)
+      }
     }
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }

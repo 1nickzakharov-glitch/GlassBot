@@ -39,7 +39,7 @@ test("watch TLS: reject wrong credential and browser origins, accept paired note
   assert.ok(address && typeof address !== "string");
   const folder = join(root, "watch");
   const token = readFileSync(join(folder, readdirSync(folder).find(f => f.startsWith("secret-"))!), "utf8");
-  const send = (secret: string, headers = {}) => new Promise<number | undefined>((resolve, reject) => {
+  const send = (secret: string, headers = {}, data = {}) => new Promise<number | undefined>((resolve, reject) => {
     const req = request({ host:"127.0.0.1", port:address.port, path:"/capture", method:"POST",
       ca:readFileSync(join(folder,"cert.pem")), servername:"GlassBot",
       headers:{ authorization:"Bearer " + secret, ...headers } }, res => {
@@ -47,11 +47,12 @@ test("watch TLS: reject wrong credential and browser origins, accept paired note
         resolve(res.statusCode);
       });
     req.on("error", reject);
-    req.end(JSON.stringify({id:randomUUID(), kind:"note", text:"TLS"}));
+    req.end(JSON.stringify({id:randomUUID(), kind:"note", text:"TLS", ...data}));
   });
   assert.equal(await send("wrong"),403);
   assert.equal(await send(token, {origin:"https://example.org"}),403);
   assert.equal(await send(token),200);
+  assert.equal(await send(token, {}, {kind:"interface",method:"GET",path:"/api/state"}),403);
 });
 
 import { companion } from "../src/daemon/companion.ts";

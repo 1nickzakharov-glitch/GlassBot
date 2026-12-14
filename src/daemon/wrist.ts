@@ -1,3 +1,5 @@
+import { createApi, toHttpError } from "./api.ts";
+import { eventsAfter, currentSeq } from "./bus.ts";
 import { companion } from "./companion.ts";
 // Explicit opt-in, scoped agents, no access to the desktop API or approval endpoints.
 import { createServer } from "node:https";
@@ -58,13 +60,14 @@ export function accept(root: string, agent: string, id: string, kind: string, te
   return { state: "running", result: run?.status === "awaiting" ? "Подтвердите на Mac" : "Агент работает" };
 }
 
-export function wristServer(host: string, agent = "agent_assistant", port = 4319, showPairing = true, scope = "") {
+export function wristServer(host: string, agent = "agent_assistant", port = 4319, showPairing = true, scope = "", phoneUI = false) {
+  const router = phoneUI ? createApi({artifactOrigin:""}) : null;
   const allowed = [...new Set([agent, ...scope.split(",").map(a=>a.trim()).filter(Boolean)])];
   if (!allowed.every(id=>getAgent(id))) throw Error("Неизвестный агент");
   if (!isIPv4(host) || host === "0.0.0.0" || !getAgent(agent)) throw Error("Укажите IP интерфейса и ID агента");
   const root = join(paths.root(), "watch");
   mkdirSync(root, { recursive: true, mode: 0o700 });
-  const key = join(root, "key.pem"), cert = join(root, "cert.pem"), secret = join(root, "secret-" + createHash("sha256").update(scope ? JSON.stringify(allowed) : agent).digest("hex").slice(0,16));
+  const key = join(root, "key.pem"), cert = join(root, "cert.pem"), secret = join(root, "secret-" + createHash("sha256").update(phoneUI ? "phone-ui-v1:"+JSON.stringify(allowed) : scope ? JSON.stringify(allowed) : agent).digest("hex").slice(0,16));
   if (!existsSync(cert) || !existsSync(key) || Date.parse(new X509Certificate(readFileSync(cert)).validTo) <= Date.now()) {
     execFileSync("openssl", ["req","-x509","-newkey","rsa:2048","-nodes","-days","365","-subj","/CN=GlassBot","-keyout",key,"-out",cert], { stdio: "ignore" });
   }
@@ -86,6 +89,25 @@ export function wristServer(host: string, agent = "agent_assistant", port = 4319
       }
       const body = JSON.parse(Buffer.concat(chunks).toString());
       const { id, kind, text, audio, session } = body;
+      if (kind === "interface") {
+        if (!router) return res.writeHead(403).end();
+        const {method,path,payload} = body;
+        if(typeof path !== "string" || !path.startsWith("/api/") || !["GET","POST","PUT","PATCH","DELETE"].includes(method)) throw Error("bad request");
+        const url=new URL(path,"https://localhost");
+        const reply=(status:number,value:unknown)=>res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify({status,json:JSON.stringify(value ?? {ok:true})}));
+        if(method==="GET" && url.pathname==="/api/events"){
+          const since=Number(url.searchParams.get("since"));
+          return reply(200,{events:eventsAfter(since),seq:currentSeq()});
+        }
+        const match=router.match(method,url.pathname);
+        if(!match) return reply(404,{error:{message:"Метод недоступен"}});
+        try {
+          return reply(200,await match.handler({req,res,url,query:url.searchParams,params:match.params,body:payload}));
+        } catch(err) {
+          const failure=toHttpError(err);
+          return reply(failure.status,{error:{code:failure.code,message:failure.message}});
+        }
+      }
       const target = body.agent || agent;
       if (!allowed.includes(target) || (!scope && (session || kind === "workspace"))) return res.writeHead(403).end();
       const selected = getAgent(target);
@@ -96,7 +118,7 @@ export function wristServer(host: string, agent = "agent_assistant", port = 4319
         return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(companion(body,allowed)));
       }
       if (kind === "profile") {
-        return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({profile, agentId:target, history:Boolean(scope), state: "done", result: ""}));
+        return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({profile, phoneUI, agentId:target, history:Boolean(scope), state: "done", result: ""}));
       }
       if (typeof id !== "string") throw Error("id");
       const reply = accept(root, target, id, kind, text, audio, session, Boolean(scope));
@@ -106,6 +128,6 @@ export function wristServer(host: string, agent = "agent_assistant", port = 4319
     }
   });
   server.on("error", () => console.error("GlassBot Watch: адрес или порт недоступен"));
-  server.listen(port, host, () => showPairing && console.log("GlassBot Watch · " + allowed.join(", ") + (scope ? " (с историей чатов)" : "") + " · секрет для iPhone, не публикуйте:\n" + host + "|" + pin + "|" + token));
+  server.listen(port, host, () => showPairing && console.log("GlassBot Watch · " + (phoneUI ? "ПОЛНЫЙ ДОСТУП К GLASSBOT" : allowed.join(", ")) + (scope ? " (с историей чатов)" : "") + " · секрет для iPhone, не публикуйте:\n" + host + "|" + pin + "|" + token));
   return server;
 }
