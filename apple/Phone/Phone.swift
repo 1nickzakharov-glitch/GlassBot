@@ -12,11 +12,9 @@ import SwiftUI
       NavigationStack {
         VStack(spacing: 14) {
           Spacer()
-          Buddy(busy: link.entries.first?.pending == true)
+          Buddy(face: link.face, busy: link.entries.first?.pending == true)
             .frame(maxHeight: typing ? 90 : 260)
-            .mask(
-              LinearGradient(
-                colors: [.white, .white, .white, .clear], startPoint: .top, endPoint: .bottom))
+          Text(link.face.name).font(.headline)
           if let last = link.entries.first {
             NavigationLink {
               History(store: link)

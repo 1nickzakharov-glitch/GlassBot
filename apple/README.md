@@ -4,7 +4,7 @@
 
 ## Первое подключение
 
-1. Откройте `apple/GlassBot.xcodeproj` в Xcode. Для GlassBot, Wrist и GlassFace выберите одну команду в Signing & Capabilities. Установите схему GlassBot на свой iPhone и Wrist на сопряжённые часы. При конфликте идентификаторов замените префикс dev.glassbot.companion во всех трёх целях и WKCompanionAppBundleIdentifier в project.yml, затем выполните `cd apple && xcodegen generate`. Сгенерированный проект уже в репозитории.
+1. Откройте `apple/GlassBot.xcodeproj` в Xcode. Для GlassBot, Wrist и GlassFace выберите одну команду в Signing & Capabilities. Для прямой установки включите режим разработчика на iPhone и Apple Watch, дождитесь появления часов в Xcode и зарегистрируйте часы в профиле разработки через автоматическую подпись. Установите схему GlassBot на свой iPhone и Wrist на сопряжённые часы. При конфликте идентификаторов замените префикс dev.glassbot.companion во всех трёх целях и WKCompanionAppBundleIdentifier в project.yml, затем выполните `cd apple && xcodegen generate`. Сгенерированный проект уже в репозитории.
 2. Подключите Mac и iPhone к одной доверенной сети. Для первого теста в корне проекта выполните команды ниже. Нужны Node 22.18+, OpenSSL и установленные через npm ci зависимости. Если Wi-Fi использует другой интерфейс, подставьте его IPv4. При пустом адресе сетевой канал останется отключён.
 
 ```sh
@@ -60,4 +60,4 @@ xcodebuild -project apple/GlassBot.xcodeproj -scheme GlassBot -destination 'gene
 | [Изменение цены](https://lookaside.fbsbx.com/elementpath/media/?media_id=1862472145885639&transcode_extension=webp&version=1796074565) | Сначала результат, ниже персонаж |
 | [Напоминание](https://lookaside.fbsbx.com/elementpath/media/?media_id=2055404411832522&transcode_extension=webp&version=1796074565) | Краткое сообщение о предстоящем событии |
 
-Собственный персонаж находится в Shared/Pixel.png. Файлы Meta в приложение не включены.
+Приложение получает имя и внешность подключённого агента с Mac. Четыре силуэта в Shared/Assets.xcassets повторяют SHAPE_PATHS из src/shared/avatar.ts. Координаты глаз рассчитывает тот же код, что и для веб-интерфейса. До первого подключения показывается штатный Ассистент. Прежний эскиз Shared/Pixel.png исключён из обоих приложений. Файлы Meta в приложение не включены.

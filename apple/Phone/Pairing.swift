@@ -3,7 +3,10 @@ import Foundation
 import Network
 import Security
 
-struct Reply: Decodable { let state, result: String }
+struct Reply: Decodable {
+  let state, result: String
+  let profile: AgentFace
+}
 struct Pairing {
   let host, pin, token: String
   static let query: [String: Any] = [

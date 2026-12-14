@@ -2,6 +2,26 @@ import AVFoundation
 import SwiftUI
 import WatchConnectivity
 
+struct AgentFace: Codable, Equatable {
+  struct Eye: Codable, Equatable {
+    let x, y, width, height, angle: Double
+  }
+  let name, shape, color: String
+  let eyes: [Eye]
+  static let starter = AgentFace(
+    name: "Ассистент", shape: "circle", color: "#53baa7",
+    eyes: [
+      Eye(x: 19.3, y: 20.65, width: 4.7, height: 9.4, angle: 18),
+      Eye(x: 12.2, y: 19.1, width: 3.6, height: 7.7, angle: 23),
+    ])
+  static func cached() -> AgentFace {
+    guard let data = UserDefaults.standard.data(forKey: "agentFace"),
+      let face = try? JSONDecoder().decode(Self.self, from: data)
+    else { return .starter }
+    return face
+  }
+}
+
 struct Capture: Codable, Identifiable {
   var id = UUID()
   var date = Date()
@@ -20,11 +40,28 @@ struct Capture: Codable, Identifiable {
 @MainActor final class LinkStore: NSObject, ObservableObject, WCSessionDelegate {
   static let archive = URL.documentsDirectory.appending(path: "captures.json")
   @Published private(set) var entries: [Capture] = []
+  @Published private(set) var face = AgentFace.cached()
+  private func updateFace(_ value: AgentFace) {
+    if face != value {
+      face = value
+      UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: "agentFace")
+    }
+    #if os(iOS)
+      let session = WCSession.default
+      if session.activationState == .activated, session.isPaired, session.isWatchAppInstalled,
+        let data = try? JSONEncoder().encode(value),
+        session.applicationContext["face"] as? Data != data
+      {
+        try? session.updateApplicationContext(["face": data])
+      }
+    #endif
+  }
   @Published var problem: String?
   private var locked = false
   private var player: AVAudioPlayer?
   #if os(iOS)
     @Published var pairing = Pairing.load()
+    private var nextProfile = Date.distantPast
     private var sending = Set<UUID>()
     private var retryAfter: [UUID: Date] = [:]
   #endif
@@ -105,6 +142,17 @@ struct Capture: Codable, Identifiable {
     #if os(iOS)
       guard let pairing else { return }
       if force { retryAfter.removeAll() }
+      if force || nextProfile < Date() {
+        nextProfile = Date().addingTimeInterval(60)
+        Task {
+          do {
+            let response = try await pairing.post(Capture(kind: "profile", text: ""))
+            if self.pairing?.token == pairing.token { updateFace(response.profile) }
+          } catch {
+            if force { problem = "Не удалось подключиться. Проверьте Mac и ключ." }
+          }
+        }
+      }
       for item in entries.reversed() where item.pending && !sending.contains(item.id) {
         guard sending.count < 3 else { break }
         if let time = retryAfter[item.id], time > Date() { continue }
@@ -114,6 +162,8 @@ struct Capture: Codable, Identifiable {
           var updated = item
           do {
             let response = try await pairing.post(item)
+            guard self.pairing?.token == pairing.token else { return }
+            updateFace(response.profile)
             retryAfter[item.id] = nil
             updated.result = response.result
             updated.state = response.state
@@ -164,7 +214,25 @@ struct Capture: Codable, Identifiable {
   nonisolated func session(
     _ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?
   ) {
-    if state == .activated { Task { @MainActor in self.sync() } }
+    if state == .activated {
+      #if os(watchOS)
+        self.session(session, didReceiveApplicationContext: session.receivedApplicationContext)
+      #else
+        Task { @MainActor in self.updateFace(self.face) }
+      #endif
+      Task { @MainActor in self.sync() }
+    }
+  }
+  nonisolated func session(
+    _ session: WCSession, didReceiveApplicationContext context: [String: Any]
+  ) {
+    #if os(watchOS)
+      if let data = context["face"] as? Data,
+        let face = try? JSONDecoder().decode(AgentFace.self, from: data)
+      {
+        Task { @MainActor in self.updateFace(face) }
+      }
+    #endif
   }
   nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
     if let data = message["capture"] as? Data { Task { @MainActor in self.receive(data) } }
@@ -192,9 +260,31 @@ struct Capture: Codable, Identifiable {
 struct Buddy: View {
   @Environment(\.accessibilityReduceMotion) var reduce
   @State private var lift = false
+  let face: AgentFace
   var busy: Bool
   var body: some View {
-    Image("Pixel").resizable().scaledToFit()
+    let rgb = UInt64(face.color.dropFirst(), radix: 16) ?? 0x53baa7
+    let tint = Color(
+      red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,
+      blue: Double(rgb & 255) / 255)
+    GeometryReader { proxy in
+      let unit = min(proxy.size.width, proxy.size.height) / 48
+      ZStack(alignment: .topLeading) {
+        Image("Agent-" + face.shape).resizable().renderingMode(.template)
+          .foregroundStyle(tint)
+          .overlay(
+            LinearGradient(
+              colors: [.white.opacity(0.1), .clear], startPoint: .top, endPoint: .center
+            )
+            .mask(Image("Agent-" + face.shape).resizable()))
+        ForEach(face.eyes.indices, id: \.self) { index in
+          let eye = face.eyes[index]
+          Capsule().fill(.white).frame(width: unit * eye.width, height: unit * eye.height)
+            .rotationEffect(.degrees(eye.angle))
+            .position(x: unit * eye.x, y: unit * eye.y)
+        }
+      }.frame(width: 48 * unit, height: 48 * unit)
+    }.aspectRatio(1, contentMode: .fit)
       .rotationEffect(.degrees(reduce ? 0 : (lift ? 1.5 : -1.5)), anchor: .bottom)
       .offset(y: !reduce && lift ? -3 : 0)
       .animation(

@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isIPv4 } from "node:net";
 import { join } from "node:path";
 import { paths } from "./paths.ts";
+import { avatarEyes, hashString } from "../shared/avatar.ts";
 import { getAgent } from "./store/agents.ts";
 import { readJsonSync, writeJsonSync } from "./store/json.ts";
 import { childrenOf, createSession, getMessage, listSessions } from "./store/sessions.ts";
@@ -80,9 +81,16 @@ export function wristServer(host: string, agent = "agent_assistant", port = 4319
         chunks.push(c);
       }
       const { id, kind, text, audio } = JSON.parse(Buffer.concat(chunks).toString());
+      const selected = getAgent(agent);
+      if (!selected) return res.writeHead(404).end();
+      const { shape, color } = selected.visual;
+      const profile = { name: selected.name, shape, color, eyes: avatarEyes(shape, hashString(shape + ":" + color)) };
+      if (kind === "profile") {
+        return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({profile, state: "done", result: ""}));
+      }
       if (typeof id !== "string") throw Error("id");
       const reply = accept(root, agent, id, kind, text, audio);
-      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(reply));
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ...reply, profile }));
     } catch {
       res.writeHead(400).end();
     }

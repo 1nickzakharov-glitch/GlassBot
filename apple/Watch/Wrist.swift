@@ -47,16 +47,16 @@ struct Home: View {
         }.buttonStyle(.plain)
         ScrollView {
           Text(latest.result).font(.callout).multilineTextAlignment(.center)
-          Buddy(busy: latest.pending).frame(height: 88)
+          Buddy(face: store.face, busy: latest.pending).frame(height: 88)
         }
       } else {
         ZStack(alignment: .topTrailing) {
           Button {
             dictate("ask")
           } label: {
-            Buddy(busy: false).frame(maxWidth: .infinity, maxHeight: .infinity)
+            Buddy(face: store.face, busy: false).frame(maxWidth: .infinity, maxHeight: .infinity)
               .contentShape(Rectangle())
-          }.buttonStyle(.plain).accessibilityLabel("Дать поручение")
+          }.buttonStyle(.plain).accessibilityLabel("Дать поручение · " + store.face.name)
           Button {
             dictate("ask")
           } label: {
@@ -196,7 +196,7 @@ struct Recorder: View {
     VStack {
       HStack {
         Image(systemName: "waveform").font(.title)
-        Buddy(busy: !paused).frame(width: 54, height: 54)
+        Buddy(face: store.face, busy: !paused).frame(width: 54, height: 54)
       }
       HStack {
         Text(paused ? "ПАУЗА" : "LIVE").font(.caption2.bold()).padding(4).background(

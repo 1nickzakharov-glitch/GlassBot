@@ -27,7 +27,13 @@ do {
   print("Untrusted certificate accepted")
   exit(1)
 } catch { print("Wrong pin rejected") }
+let preview = try await pair.post(Capture(kind:"profile",text:""))
+guard preview.profile.shape == AgentFace.starter.shape,
+      preview.profile.eyes == AgentFace.starter.eyes,
+      preview.profile.color == AgentFace.starter.color else { exit(1) }
 var reply = try await pair.post(task)
+guard preview.profile == reply.profile else { exit(1) }
+print("Active agent profile OK")
 for _ in 0..<30 where reply.state == "running" {
   try await Task.sleep(for:.milliseconds(200))
   reply = try await pair.post(task)

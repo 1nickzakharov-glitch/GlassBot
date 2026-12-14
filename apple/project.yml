@@ -14,7 +14,7 @@ targets:
   GlassBot:
     type: application
     platform: iOS
-    sources: [Phone, Shared]
+    sources: [Phone, {path: Shared, excludes: ["Pixel.png"]}]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.glassbot.companion
@@ -29,7 +29,7 @@ targets:
   Wrist:
     type: application
     platform: watchOS
-    sources: [Watch, Shared]
+    sources: [Watch, {path: Shared, excludes: ["Pixel.png"]}]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.glassbot.companion.watchkitapp
