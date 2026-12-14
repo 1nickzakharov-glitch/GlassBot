@@ -2,7 +2,7 @@
 
 Рабочая ветка `apple-watch-se`. Прототип для iOS 17+ и watchOS 10. Apple выпускала [watchOS 10.6.2 для первой SE](https://support.apple.com/en-bh/100100).
 
-## Сборки 5 и 6
+## Сборки 5–7
 
 Откройте **GlassBot.command** в Finder. Нужны Xcode и Node. Окно macOS 14+ загружает исходный интерфейс GlassBot с локального сервера, порт берётся из ~/.glasshouse/run.json. Меню, горячие клавиши, выбор и сохранение файлов обслуживает macOS.
 
@@ -32,16 +32,22 @@ GLASSBOT_WATCH_IP="$(ipconfig getifaddr en0)" GLASSBOT_WATCH_AGENTS="agent_resea
 
 Если в Watch после передачи приложения снова появляется «Установить», проверьте журнал установки. Для GlassBot в сборке 5 часы отклоняли Wrist.app с ошибкой `0xe8008015`. Старый профиль содержал только телефон и планшет. После [регистрации часов](https://developer.apple.com/help/account/devices/register-a-single-device/) Xcode продолжал выбирать старый профиль даже с `-allowProvisioningUpdates`.
 
-Сборка 6 использует тот же код с отдельным профилем разработки. Для повторения на этом Mac укажите команду разработчика в переменной TEAM_ID, а в PHONE_UDID — идентификатор телефона. Запустите из корня проекта. На другой машине понадобится действующий сертификат с закрытым ключом и профиль для своих устройств.
+В сборке 6 профиль сменился, но при повторной сборке с прежним номером версия подписи GlassFace осталась старой. Проверка расширения отдельно выявила изменённый embedded.mobileprovision (на часах код 0xe8008017). В сборке 7 обновили номер всех трёх компонентов и проверили их по отдельности. Для повторения на этом Mac укажите команду разработчика в переменной TEAM_ID, а в PHONE_UDID — идентификатор телефона. Запустите из корня проекта. На другой машине понадобится действующий сертификат с закрытым ключом и профиль для своих устройств.
 
 ```sh
 nice -n 15 xcodebuild -jobs 1 -project apple/GlassBot.xcodeproj -scheme GlassBot \
   -destination "id=${PHONE_UDID:?}" -configuration Release DEVELOPMENT_TEAM="${TEAM_ID:?}" \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Development" \
-  PROVISIONING_PROFILE_SPECIFIER="GlassBot Watch SE Development" CURRENT_PROJECT_VERSION=6 build
+  PROVISIONING_PROFILE_SPECIFIER="GlassBot Watch SE Development" CURRENT_PROJECT_VERSION=7 build
 ```
 
 Перед установкой проверьте `embedded.mobileprovision` в GlassBot.app, Watch/Wrist.app и PlugIns/GlassFace.appex внутри Wrist.app. В `ProvisionedDevices` для iOS должен быть телефон, для обоих компонентов watchOS — часы. Проверка `codesign --verify --deep --strict` сама по себе этого не гарантирует. Не коммитьте профили и идентификаторы устройств.
+
+Укажите переменные окружения PHONE_UDID и WATCH_UDID для текущей пары. Выполните проверку готового пакета, подставив путь к приложению. После смены профиля при ошибке проверки пересоберите все компоненты с новым номером сборки.
+
+```sh
+./apple/verify-watch.sh /path/to/GlassBot.app
+```
 
 ## Если у часов нет пункта «Режим разработчика»
 
