@@ -4,6 +4,8 @@
 
 # GlassBot
 
+[Apple Watch SE и iPhone — подключение, диктовка и проверка](apple/README.md)
+
 **Local-first AI agents with shared conversations, visible approvals, and portable profiles.**
 
 GlassBot is an open-source workspace for a team of AI agents. Give each agent a role, instructions, a model, and a set of skills. Talk to agents individually or bring them into a room, track work and decisions in one place, and share a useful setup as a collectible card.

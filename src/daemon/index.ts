@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { wristServer } from "./wrist.ts";
 // GlassBot entry point: `node src/daemon/index.ts` (or `npm start`).
 // Starts the local runtime, bundles the UI and opens it in the default browser.
 import { spawn } from "node:child_process";
@@ -151,6 +152,7 @@ async function main(): Promise<void> {
   // Detection talks to CLIs and the network: never block the first paint on it.
   detectProviders(true).catch((err) => console.error("[providers] detection failed", err));
   const scheduler = startScheduler();
+  const wrist = process.env.GLASSBOT_WATCH_IP ? wristServer(process.env.GLASSBOT_WATCH_IP, process.env.GLASSBOT_WATCH_AGENT) : undefined;
   if (flags.open) openBrowser(server.url);
 
   let closing = false;
@@ -159,6 +161,7 @@ async function main(): Promise<void> {
     closing = true;
     console.log(`\n[glasshouse] ${signal} — останавливаю прогоны и сервер`);
     scheduler.pauseTimer();
+    wrist?.close();
     const closingServer = server.close();
     await Promise.race([stopAll(), delay(5000)]);
     scheduler.close();

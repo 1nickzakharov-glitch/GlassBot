@@ -1,0 +1,93 @@
+// Explicit opt-in, one agent, no access to the desktop API or approval endpoints.
+import { createServer } from "node:https";
+import { execFileSync } from "node:child_process";
+import { createHash, randomBytes, timingSafeEqual, X509Certificate } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { isIPv4 } from "node:net";
+import { join } from "node:path";
+import { paths } from "./paths.ts";
+import { getAgent } from "./store/agents.ts";
+import { readJsonSync, writeJsonSync } from "./store/json.ts";
+import { childrenOf, createSession, getMessage, listSessions } from "./store/sessions.ts";
+import { activeRunFor, submit } from "./engine/engine.ts";
+
+type Receipt = { agent: string; session?: string; message?: string; kind: string };
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+export function accept(root: string, agent: string, id: string, kind: string, text: string, audio?: string) {
+  if (!uuid.test(id) || !["ask", "note", "reminder", "audio"].includes(kind) ||
+      typeof text !== "string" || !text.trim() || text.length > 4000) throw Error("invalid");
+  const file = join(root, id.toLowerCase());
+  const receipt = file + ".json";
+  if (!existsSync(receipt)) {
+    if (kind === "ask") {
+      if (!getAgent(agent)) throw Error("agent");
+      const title = "Apple Watch";
+      const chat = listSessions().find(s => s.agentId === agent && s.title === title && s.kind === "chat")
+        ?? createSession({ kind: "chat", agentId: agent, title });
+      // Reserve before dispatch. After a crash we prefer manual review to running a command twice.
+      writeJsonSync(receipt, { agent, kind, session: chat.id });
+      const message = submit({ sessionId: chat.id, text });
+      writeJsonSync(receipt, { agent, kind, session: chat.id, message: message.id });
+    } else {
+      if (kind === "audio") {
+        if (typeof audio !== "string" || audio.length > 8_000_000) throw Error("audio");
+        const bytes = Buffer.from(audio, "base64");
+        if (bytes.toString("ascii", 4, 8) !== "ftyp") throw Error("audio");
+        writeFileSync(file + ".m4a", bytes, { mode: 0o600 });
+      }
+      writeJsonSync(receipt, { agent, kind, text, saved: new Date().toISOString() });
+    }
+  }
+  const r = readJsonSync<Receipt | null>(receipt, null);
+  if (!r || r.agent !== agent || r.kind !== kind) throw Error("conflict");
+  if (kind !== "ask") return { state: "done", result: "Сохранено на Mac" };
+  const review = { state: "error", result: "Проверьте чат на Mac" };
+  if (!r.session || !r.message || !getMessage(r.session, r.message)) return review;
+  const answer = childrenOf(r.session, r.message).find(m => m.role === "assistant");
+  if (answer?.status === "done") {
+    const body = answer.parts.flatMap(p => p.type === "text" ? [p.text] : []).join("\n");
+    return { state: "done", result: body.slice(0, 4000) || "Подробности на Mac" };
+  }
+  if (answer?.status === "error" || answer?.status === "stopped") return review;
+  const run = activeRunFor(r.session);
+  if (!run && !answer && getMessage(r.session, r.message)?.status !== "queued") return review;
+  return { state: "running", result: run?.status === "awaiting" ? "Подтвердите на Mac" : "Агент работает" };
+}
+
+export function wristServer(host: string, agent = "agent_assistant", port = 4319, showPairing = true) {
+  if (!isIPv4(host) || host === "0.0.0.0" || !getAgent(agent)) throw Error("Укажите IP интерфейса и ID агента");
+  const root = join(paths.root(), "watch");
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  const key = join(root, "key.pem"), cert = join(root, "cert.pem"), secret = join(root, "secret-" + createHash("sha256").update(agent).digest("hex").slice(0,16));
+  if (!existsSync(cert) || !existsSync(key) || Date.parse(new X509Certificate(readFileSync(cert)).validTo) <= Date.now()) {
+    execFileSync("openssl", ["req","-x509","-newkey","rsa:2048","-nodes","-days","365","-subj","/CN=GlassBot","-keyout",key,"-out",cert], { stdio: "ignore" });
+  }
+  if (!existsSync(secret)) writeFileSync(secret, randomBytes(32).toString("hex"), { mode: 0o600 });
+  const token = readFileSync(secret, "utf8");
+  const pin = new X509Certificate(readFileSync(cert)).fingerprint256.replaceAll(":", "").toLowerCase();
+  const auth = Buffer.from("Bearer " + token);
+  const server = createServer({ key: readFileSync(key), cert: readFileSync(cert), requestTimeout: 30000 }, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const supplied = Buffer.from(req.headers.authorization ?? "");
+    if (req.method !== "POST" || req.url !== "/capture" || req.headers.origin ||
+        supplied.length !== auth.length || !timingSafeEqual(supplied, auth)) return res.writeHead(403).end();
+    try {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const c of req) {
+        if ((size += c.length) > 8_100_000) return res.writeHead(413).end();
+        chunks.push(c);
+      }
+      const { id, kind, text, audio } = JSON.parse(Buffer.concat(chunks).toString());
+      if (typeof id !== "string") throw Error("id");
+      const reply = accept(root, agent, id, kind, text, audio);
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(reply));
+    } catch {
+      res.writeHead(400).end();
+    }
+  });
+  server.on("error", () => console.error("GlassBot Watch: адрес или порт недоступен"));
+  server.listen(port, host, () => showPairing && console.log("GlassBot Watch · " + agent + " · секрет для iPhone, не публикуйте:\n" + host + "|" + pin + "|" + token));
+  return server;
+}

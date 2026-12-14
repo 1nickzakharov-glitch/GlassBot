@@ -1,0 +1,560 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		306C236A13F24FB8B71A1414 /* Pixel.png in Resources */ = {isa = PBXBuildFile; fileRef = 98BA9F2A9F50E608C66956BF /* Pixel.png */; };
+		4239C29D3AA385EF62AFED48 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8C28765585A88A3CA34215C /* Pairing.swift */; };
+		485B74885C96EE921DE7C8DE /* Face.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEBD381F81F18B515BB168CB /* Face.swift */; };
+		6453FE9D3E08536D554928CF /* Wrist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A4ED3BA77810ED22C8FEA49 /* Wrist.swift */; };
+		6DC9B181388A444B21273645 /* Phone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C8A8E1FA3C85DC1224ECEB8 /* Phone.swift */; };
+		738A0800460167A0C568DFC2 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = D83057AC61F5BC425547774F /* Link.swift */; };
+		739ECB5E609E93D5E9D81AD1 /* GlassFace.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BEB91155BD7A8D52A6311776 /* GlassFace.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		8C3AFFFC2D141315D658546C /* Pixel.png in Resources */ = {isa = PBXBuildFile; fileRef = 98BA9F2A9F50E608C66956BF /* Pixel.png */; };
+		C9F779F9224B0BEA4837CD37 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0E5AF41987B234AF3A5614EA /* Assets.xcassets */; };
+		E065C118101691131ADF14F6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0E5AF41987B234AF3A5614EA /* Assets.xcassets */; };
+		E22D29E95027FF2FF7AD912D /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = D83057AC61F5BC425547774F /* Link.swift */; };
+		F06A67F058D5D99BA20A0BB0 /* Wrist.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B3D2BD1C27EFA455D8822A25 /* Wrist.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		191811111FF6DF22842DF161 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 767900B5E9CA15163E04AF72 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E0F3FE3E8F090F82C45AF1FF;
+			remoteInfo = GlassFace;
+		};
+		2003FC73A0871CB9107041D8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 767900B5E9CA15163E04AF72 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = FEC3B2F8631ACAB6239E3132;
+			remoteInfo = Wrist;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		1358F74BA5D1DD723C10A821 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				739ECB5E609E93D5E9D81AD1 /* GlassFace.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2434D646BF78156F6DE1399D /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				F06A67F058D5D99BA20A0BB0 /* Wrist.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0C8A8E1FA3C85DC1224ECEB8 /* Phone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phone.swift; sourceTree = "<group>"; };
+		0E5AF41987B234AF3A5614EA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		3A4ED3BA77810ED22C8FEA49 /* Wrist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wrist.swift; sourceTree = "<group>"; };
+		98BA9F2A9F50E608C66956BF /* Pixel.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Pixel.png; sourceTree = "<group>"; };
+		A8C28765585A88A3CA34215C /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
+		B3D2BD1C27EFA455D8822A25 /* Wrist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Wrist.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BC623163EB8DEDD62957868E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		BEB91155BD7A8D52A6311776 /* GlassFace.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GlassFace.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		BEBD381F81F18B515BB168CB /* Face.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Face.swift; sourceTree = "<group>"; };
+		D83057AC61F5BC425547774F /* Link.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Link.swift; sourceTree = "<group>"; };
+		E4C5ACA3032C9B390BA959DD /* GlassBot.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GlassBot.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		004432A3D6092870CF972823 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				3A4ED3BA77810ED22C8FEA49 /* Wrist.swift */,
+			);
+			path = Watch;
+			sourceTree = "<group>";
+		};
+		6241274BAA3599B30B90C8C8 = {
+			isa = PBXGroup;
+			children = (
+				C4D670FA7F91E2193F584F43 /* Face */,
+				E15C188D6EFAC010316B1D45 /* Phone */,
+				F18B089DCAC5DB02462E7B9F /* Shared */,
+				004432A3D6092870CF972823 /* Watch */,
+				A33877948D8D145FCA3C60D1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A33877948D8D145FCA3C60D1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E4C5ACA3032C9B390BA959DD /* GlassBot.app */,
+				BEB91155BD7A8D52A6311776 /* GlassFace.appex */,
+				B3D2BD1C27EFA455D8822A25 /* Wrist.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C4D670FA7F91E2193F584F43 /* Face */ = {
+			isa = PBXGroup;
+			children = (
+				BEBD381F81F18B515BB168CB /* Face.swift */,
+				BC623163EB8DEDD62957868E /* Info.plist */,
+			);
+			path = Face;
+			sourceTree = "<group>";
+		};
+		E15C188D6EFAC010316B1D45 /* Phone */ = {
+			isa = PBXGroup;
+			children = (
+				A8C28765585A88A3CA34215C /* Pairing.swift */,
+				0C8A8E1FA3C85DC1224ECEB8 /* Phone.swift */,
+			);
+			path = Phone;
+			sourceTree = "<group>";
+		};
+		F18B089DCAC5DB02462E7B9F /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				0E5AF41987B234AF3A5614EA /* Assets.xcassets */,
+				D83057AC61F5BC425547774F /* Link.swift */,
+				98BA9F2A9F50E608C66956BF /* Pixel.png */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		41F82DDCC544247CD10CE35C /* GlassBot */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 44FEBBBA94BC7214EEFE27CD /* Build configuration list for PBXNativeTarget "GlassBot" */;
+			buildPhases = (
+				8A29A75CDA9BEE95F58A7CCD /* Sources */,
+				3CED23B19E89F083D1E1DBF6 /* Resources */,
+				2434D646BF78156F6DE1399D /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BE6E5A913BA7F59C33F3A7C1 /* PBXTargetDependency */,
+			);
+			name = GlassBot;
+			packageProductDependencies = (
+			);
+			productName = GlassBot;
+			productReference = E4C5ACA3032C9B390BA959DD /* GlassBot.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E0F3FE3E8F090F82C45AF1FF /* GlassFace */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BC63938ACF976626A51B4161 /* Build configuration list for PBXNativeTarget "GlassFace" */;
+			buildPhases = (
+				82B37BE6B6DF5FF20D523943 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GlassFace;
+			packageProductDependencies = (
+			);
+			productName = GlassFace;
+			productReference = BEB91155BD7A8D52A6311776 /* GlassFace.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		FEC3B2F8631ACAB6239E3132 /* Wrist */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 148E5EBA6C9EF37EABAF5861 /* Build configuration list for PBXNativeTarget "Wrist" */;
+			buildPhases = (
+				F42C63FBFA42A7F3C65879A1 /* Sources */,
+				B084855941D5E43F5FA31F0C /* Resources */,
+				1358F74BA5D1DD723C10A821 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				2228879F9C78C10B42E7D81A /* PBXTargetDependency */,
+			);
+			name = Wrist;
+			packageProductDependencies = (
+			);
+			productName = Wrist;
+			productReference = B3D2BD1C27EFA455D8822A25 /* Wrist.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		767900B5E9CA15163E04AF72 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 8408AE8965E60BC595713653 /* Build configuration list for PBXProject "GlassBot" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 6241274BAA3599B30B90C8C8;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A33877948D8D145FCA3C60D1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				41F82DDCC544247CD10CE35C /* GlassBot */,
+				FEC3B2F8631ACAB6239E3132 /* Wrist */,
+				E0F3FE3E8F090F82C45AF1FF /* GlassFace */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		3CED23B19E89F083D1E1DBF6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C9F779F9224B0BEA4837CD37 /* Assets.xcassets in Resources */,
+				306C236A13F24FB8B71A1414 /* Pixel.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B084855941D5E43F5FA31F0C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E065C118101691131ADF14F6 /* Assets.xcassets in Resources */,
+				8C3AFFFC2D141315D658546C /* Pixel.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		82B37BE6B6DF5FF20D523943 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				485B74885C96EE921DE7C8DE /* Face.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8A29A75CDA9BEE95F58A7CCD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				738A0800460167A0C568DFC2 /* Link.swift in Sources */,
+				4239C29D3AA385EF62AFED48 /* Pairing.swift in Sources */,
+				6DC9B181388A444B21273645 /* Phone.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F42C63FBFA42A7F3C65879A1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E22D29E95027FF2FF7AD912D /* Link.swift in Sources */,
+				6453FE9D3E08536D554928CF /* Wrist.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		2228879F9C78C10B42E7D81A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E0F3FE3E8F090F82C45AF1FF /* GlassFace */;
+			targetProxy = 191811111FF6DF22842DF161 /* PBXContainerItemProxy */;
+		};
+		BE6E5A913BA7F59C33F3A7C1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = FEC3B2F8631ACAB6239E3132 /* Wrist */;
+			targetProxy = 2003FC73A0871CB9107041D8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		04384D5C1B6AB3DD9085349A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Передача поручений вашему GlassBot на Mac.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.glassbot.companion;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		16B7A8330CE9C33DC8ABC800 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = GlassBot;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		32DE5230CE235A5AFDB4F800 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = Face/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.glassbot.companion.watchkitapp.face;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		35CAE546D268D3080B2B59F8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = GlassBot;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		5DA2B8DDCA59068A97719D2E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Запись голосовых заметок по вашему нажатию.";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.glassbot.companion;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.glassbot.companion.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		731B33C53F62B63C073C9A24 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = Face/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.glassbot.companion.watchkitapp.face;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		9527003FD7DE78955DF737F8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Запись голосовых заметок по вашему нажатию.";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.glassbot.companion;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.glassbot.companion.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		B6A837EE505DE4E5958ED4F8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Передача поручений вашему GlassBot на Mac.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.glassbot.companion;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		148E5EBA6C9EF37EABAF5861 /* Build configuration list for PBXNativeTarget "Wrist" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9527003FD7DE78955DF737F8 /* Debug */,
+				5DA2B8DDCA59068A97719D2E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		44FEBBBA94BC7214EEFE27CD /* Build configuration list for PBXNativeTarget "GlassBot" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				04384D5C1B6AB3DD9085349A /* Debug */,
+				B6A837EE505DE4E5958ED4F8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8408AE8965E60BC595713653 /* Build configuration list for PBXProject "GlassBot" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				35CAE546D268D3080B2B59F8 /* Debug */,
+				16B7A8330CE9C33DC8ABC800 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BC63938ACF976626A51B4161 /* Build configuration list for PBXNativeTarget "GlassFace" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				32DE5230CE235A5AFDB4F800 /* Debug */,
+				731B33C53F62B63C073C9A24 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 767900B5E9CA15163E04AF72 /* Project object */;
+}

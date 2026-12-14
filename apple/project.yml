@@ -1,0 +1,58 @@
+name: GlassBot
+options:
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 0.1.0
+    INFOPLIST_KEY_CFBundleDisplayName: GlassBot
+targets:
+  GlassBot:
+    type: application
+    platform: iOS
+    sources: [Phone, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.glassbot.companion
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: 1
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Передача поручений вашему GlassBot на Mac.
+    dependencies:
+      - target: Wrist
+        embed: true
+  Wrist:
+    type: application
+    platform: watchOS
+    sources: [Watch, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.glassbot.companion.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: dev.glassbot.companion
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Запись голосовых заметок по вашему нажатию.
+        SKIP_INSTALL: YES
+    dependencies:
+      - target: GlassFace
+        embed: true
+  GlassFace:
+    type: app-extension
+    platform: watchOS
+    sources: [Face]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.glassbot.companion.watchkitapp.face
+        SKIP_INSTALL: YES
+    info:
+      path: Face/Info.plist
+      properties:
+        CFBundleDisplayName: GlassBot
+        CFBundleShortVersionString: "0.1.0"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
