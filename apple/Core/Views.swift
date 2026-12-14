@@ -1,0 +1,156 @@
+import SwiftUI
+
+#if !os(watchOS)
+  struct AgentRow: View {
+    let person: Profile
+    var chosen = false
+    var body: some View {
+      HStack(spacing: 12) {
+        Buddy(face: person.face, busy: false, animated: false).frame(width: 40, height: 40)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(person.face.name).font(.headline).lineLimit(1)
+          Text(person.role).foregroundStyle(.secondary).font(.subheadline).lineLimit(1)
+        }
+        Spacer(minLength: 0)
+        if chosen { Image(systemName: "checkmark.circle.fill").foregroundStyle(.mint) }
+      }.contentShape(Rectangle())
+    }
+  }
+  struct ChatRow: View {
+    let chat: Conversation
+    let person: Profile?
+    var body: some View {
+      HStack(spacing: 12) {
+        if let person {
+          Buddy(face: person.face, busy: chat.active, animated: chat.active).frame(
+            width: 36, height: 36)
+        } else {
+          Image(systemName: "person.2.fill").frame(width: 36)
+        }
+        VStack(alignment: .leading, spacing: 4) {
+          HStack {
+            Text(chat.title).font(.headline).lineLimit(1)
+            Spacer()
+            if chat.active { Circle().fill(.mint).frame(width: 7, height: 7) }
+          }
+          Text(chat.detail).font(.subheadline).foregroundStyle(
+            chat.active ? Color.mint : .secondary
+          ).lineLimit(1)
+        }
+      }.contentShape(Rectangle())
+    }
+  }
+  struct Transcript: View {
+    let data: Directory
+    let profile: Profile?
+    var body: some View {
+      ScrollViewReader { reader in
+        ScrollView {
+          LazyVStack(spacing: 20) {
+            if data.messages.isEmpty, let profile {
+              Buddy(face: profile.face, busy: false).frame(width: 122, height: 122).padding(
+                .top, 54)
+              Text(profile.face.name).font(.title2.bold())
+              Text(profile.role).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            ForEach(data.messages) { line in
+              HStack(alignment: .top, spacing: 10) {
+                if line.mine {
+                  Spacer(minLength: 28)
+                } else if let author = data.profile(line.agent) ?? profile {
+                  Buddy(
+                    face: author.face, busy: line.state == "streaming",
+                    animated: line.state == "streaming"
+                  ).frame(
+                    width: 30, height: 30)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                  if !line.mine {
+                    Text(data.profile(line.agent)?.face.name ?? "GlassBot").font(
+                      .subheadline.bold()
+                    ).foregroundStyle(.secondary)
+                  }
+                  Text(line.text).font(.system(size: 16)).lineSpacing(3).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                  if line.state == "error" {
+                    Label("Ошибка ответа", systemImage: "exclamationmark.circle").font(.caption)
+                      .foregroundStyle(.orange)
+                  }
+                }.padding(.horizontal, line.mine ? 16 : 0).padding(.vertical, line.mine ? 11 : 0)
+                  .background(
+                    line.mine ? Color(red: 0.15, green: 0.28, blue: 0.46) : .clear,
+                    in: RoundedRectangle(cornerRadius: 20))
+                if !line.mine { Spacer(minLength: 0) }
+              }.id(line.id)
+            }
+          }.padding(20).frame(maxWidth: 760).frame(maxWidth: .infinity)
+        }.onChange(of: data.messages.last?.id, initial: true) { _, id in
+          if let id { reader.scrollTo(id, anchor: .bottom) }
+        }
+      }
+    }
+  }
+  struct Composer: View {
+    @Binding var text: String
+    var prompt: String
+    var waiting: Bool
+    var send: () -> Void
+    var body: some View {
+      HStack(alignment: .bottom, spacing: 12) {
+        TextField(prompt, text: $text, axis: .vertical).textFieldStyle(.plain).font(.body)
+          .lineLimit(1...6).padding(.vertical, 9)
+        Button(action: send) {
+          Image(systemName: "arrow.up.circle.fill").font(.system(size: 34)).foregroundStyle(.blue)
+        }
+        .buttonStyle(.plain).keyboardShortcut(.return, modifiers: .command)
+        .accessibilityLabel("Отправить").disabled(
+          waiting || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }.padding(.leading, 18).padding(.trailing, 10).padding(.vertical, 9).background(
+        .white.opacity(0.085), in: RoundedRectangle(cornerRadius: 25)
+      ).overlay(RoundedRectangle(cornerRadius: 25).stroke(.white.opacity(0.12)))
+    }
+  }
+
+#endif
+struct WristPanel: View {
+  let person: Profile
+  let caption: String
+  let busy: Bool
+  var choose: () -> Void
+  var talk: () -> Void
+  var record: () -> Void
+  var more: () -> Void
+  var body: some View {
+    VStack(spacing: 3) {
+      Button(action: choose) {
+        HStack(spacing: 4) {
+          Text(person.face.name).lineLimit(1).minimumScaleFactor(0.7)
+          Image(systemName: "chevron.down").font(.system(size: 9))
+        }
+        .font(.system(size: 13, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 20)
+        .contentShape(Rectangle())
+      }
+      Button(action: talk) {
+        Buddy(face: person.face, busy: busy).frame(maxWidth: .infinity, maxHeight: .infinity)
+          .contentShape(Rectangle())
+      }.accessibilityLabel("Диктовать")
+      Text(caption).font(.system(size: 12, weight: .medium)).foregroundStyle(
+        busy ? Color.mint : .secondary
+      ).lineLimit(1).minimumScaleFactor(0.7)
+      HStack(spacing: 8) {
+        key("waveform", "Диктофон", .yellow, record)
+        key("mic.fill", "Диктовать", .white, talk)
+        key("ellipsis", "Меню", .white, more)
+      }.padding(.bottom, 2)
+    }.buttonStyle(.plain)
+  }
+  func key(_ icon: String, _ label: String, _ color: Color, _ action: @escaping () -> Void)
+    -> some View
+  {
+    Button(action: action) {
+      Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(color)
+        .frame(width: 40, height: 36).background(
+          icon == "mic.fill" ? Color.blue : .white.opacity(0.13), in: Capsule())
+    }.accessibilityLabel(label)
+  }
+}

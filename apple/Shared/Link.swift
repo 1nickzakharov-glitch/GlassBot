@@ -2,31 +2,13 @@ import AVFoundation
 import SwiftUI
 import WatchConnectivity
 
-struct AgentFace: Codable, Equatable {
-  struct Eye: Codable, Equatable {
-    let x, y, width, height, angle: Double
-  }
-  let name, shape, color: String
-  let eyes: [Eye]
-  static let starter = AgentFace(
-    name: "Ассистент", shape: "circle", color: "#53baa7",
-    eyes: [
-      Eye(x: 19.3, y: 20.65, width: 4.7, height: 9.4, angle: 18),
-      Eye(x: 12.2, y: 19.1, width: 3.6, height: 7.7, angle: 23),
-    ])
-  static func cached() -> AgentFace {
-    guard let data = UserDefaults.standard.data(forKey: "agentFace"),
-      let face = try? JSONDecoder().decode(Self.self, from: data)
-    else { return .starter }
-    return face
-  }
-}
-
 struct Capture: Codable, Identifiable {
   var id = UUID()
   var date = Date()
   let kind: String
   let text: String
+  var agent: String?
+  var session: String?
   var state = "waiting"
   var due: Date?
   var onPhone: Bool?
@@ -46,6 +28,24 @@ struct Capture: Codable, Identifiable {
 @MainActor final class LinkStore: NSObject, ObservableObject, WCSessionDelegate {
   static let archive = URL.documentsDirectory.appending(path: "captures.json")
   @Published private(set) var entries: [Capture] = []
+  @Published var directory = Directory.starters
+  @Published var chosen: String?
+  @Published var thread: String?
+  var current: Profile? { directory.agents.first { $0.id == chosen } ?? directory.agents.first }
+  func choose(_ id: String, chat: String? = nil) {
+    chosen = id
+    thread = chat
+    if let current { updateFace(current.face) }
+  }
+  func replace(_ value: Directory) {
+    directory = value
+    if !value.agents.contains(where: { $0.id == chosen }) {
+      chosen = nil
+      thread = nil
+    }
+    if let thread, !value.chats.contains(where: { $0.id == thread }) { self.thread = nil }
+    if let current { updateFace(current.face) }
+  }
   @Published private(set) var face = AgentFace.cached()
   private func updateFace(_ value: AgentFace) {
     if face != value {
@@ -62,12 +62,14 @@ struct Capture: Codable, Identifiable {
         return copy
       }
       if session.activationState == .activated, session.isPaired, session.isWatchAppInstalled,
+        let team = try? JSONEncoder().encode(directory.compact), team.count < 16000,
         let data = try? JSONEncoder().encode(value),
         let captures = try? JSONEncoder().encode(recent),
-        session.applicationContext["face"] as? Data != data
+        session.applicationContext["team"] as? Data != team
+          || session.applicationContext["face"] as? Data != data
           || session.applicationContext["recent"] as? Data != captures
       {
-        try? session.updateApplicationContext(["face": data, "recent": captures])
+        try? session.updateApplicationContext(["team": team, "face": data, "recent": captures])
       }
     #endif
   }
@@ -77,11 +79,19 @@ struct Capture: Codable, Identifiable {
   #if os(iOS)
     @Published var pairing = Pairing.load()
     @Published var macOnline = false
+    @Published var historyAccess = false
     private var nextProfile = Date.distantPast
     private var sending = Set<UUID>()
     private var retryAfter: [UUID: Date] = [:]
   #endif
 
+  #if DEBUG
+    init(sample: Directory) {
+      super.init()
+      directory = sample
+      face = sample.agents[0].face
+    }
+  #endif
   override init() {
     super.init()
     if FileManager.default.fileExists(atPath: Self.archive.path) {
@@ -137,6 +147,14 @@ struct Capture: Codable, Identifiable {
   }
 
   @discardableResult func add(_ item: Capture) -> Bool {
+    var item = item
+    if item.kind == "ask" {
+      if item.agent == nil {
+        item.agent = current?.id
+        item.session = thread
+      }
+      if let name = current?.face.name { item.result = "В очереди · " + name }
+    }
     save(item)
     guard entries.contains(where: { $0.id == item.id }) else { return false }
     sync()
@@ -169,13 +187,25 @@ struct Capture: Codable, Identifiable {
       guard let pairing else { return }
       if force { retryAfter.removeAll() }
       if force || nextProfile < Date() {
-        nextProfile = Date().addingTimeInterval(60)
+        nextProfile = Date().addingTimeInterval(20)
         Task {
           do {
             let response = try await pairing.post(Capture(kind: "profile", text: ""))
             if self.pairing?.token == pairing.token {
               macOnline = true
-              updateFace(response.profile)
+              historyAccess = response.history == true
+              if !historyAccess, let id = response.agentId {
+                replace(
+                  Directory(agents: [
+                    Profile(id: id, role: "Личное подключение", face: response.profile)
+                  ]))
+              } else if let list = try? await pairing.workspace([:]),
+                self.pairing?.token == pairing.token
+              {
+                replace(list)
+              } else if self.pairing?.token == pairing.token {
+                updateFace(response.profile)
+              }
             }
           } catch {
             macOnline = false
@@ -193,11 +223,14 @@ struct Capture: Codable, Identifiable {
           do {
             let response = try await pairing.post(item)
             guard self.pairing?.token == pairing.token else { return }
-            updateFace(response.profile)
+            if item.agent == current?.id { updateFace(response.profile) }
             macOnline = true
             retryAfter[item.id] = nil
             updated.result = response.result
             updated.state = response.state
+          } catch let issue as URLError where issue.code == .noPermissionsToReadFile {
+            retryAfter[item.id] = Date().addingTimeInterval(120)
+            updated.result = "Нет доступа · проверьте агента и ключ"
           } catch {
             macOnline = false
             retryAfter[item.id] = Date().addingTimeInterval(16)
@@ -272,6 +305,12 @@ struct Capture: Codable, Identifiable {
           }
         }
       }
+      if let data = context["team"] as? Data,
+        let team = try? JSONDecoder().decode(Directory.self, from: data)
+      {
+        Task { @MainActor in self.replace(team) }
+        return
+      }
       if let data = context["face"] as? Data,
         let face = try? JSONDecoder().decode(AgentFace.self, from: data)
       {
@@ -303,70 +342,6 @@ struct Capture: Codable, Identifiable {
       } catch { Task { @MainActor in self.problem = error.localizedDescription } }
     }
   #endif
-}
-
-struct Buddy: View {
-  @Environment(\.accessibilityReduceMotion) var reduce
-  @State private var lift = false
-  @State private var blink = false
-  @State private var look = false
-  @Environment(\.scenePhase) var phase
-  let face: AgentFace
-  var busy: Bool
-  var body: some View {
-    let rgb = UInt64(face.color.dropFirst(), radix: 16) ?? 0x53baa7
-    let tint = Color(
-      red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,
-      blue: Double(rgb & 255) / 255)
-    GeometryReader { proxy in
-      let unit = min(proxy.size.width, proxy.size.height) / 48
-      ZStack(alignment: .topLeading) {
-        Image("Agent-" + face.shape).resizable().renderingMode(.template)
-          .foregroundStyle(tint)
-          .overlay(
-            LinearGradient(
-              colors: [.white.opacity(0.1), .clear], startPoint: .top, endPoint: .center
-            )
-            .mask(Image("Agent-" + face.shape).resizable()))
-        ForEach(face.eyes.indices, id: \.self) { index in
-          let eye = face.eyes[index]
-          Capsule().fill(.white).frame(width: unit * eye.width, height: unit * eye.height)
-            .scaleEffect(x: 1, y: blink ? 0.12 : 1)
-            .rotationEffect(.degrees(eye.angle))
-            .offset(x: look ? (eye.angle > 0 ? 4 : -4) * unit : 0)
-            .position(x: unit * eye.x, y: unit * eye.y)
-        }
-      }.frame(width: 48 * unit, height: 48 * unit)
-    }.aspectRatio(1, contentMode: .fit)
-      .rotationEffect(.degrees(reduce ? 0 : (lift ? 1.5 : -1.5)), anchor: .bottom)
-      .offset(y: !reduce && lift ? -3 : 0)
-      .animation(
-        reduce ? nil : .easeInOut(duration: busy ? 0.55 : 1.9).repeatForever(), value: lift
-      )
-      .task(id: "\(phase)-\(busy)-\(reduce)") {
-        lift = false
-        blink = false
-        look = false
-        guard !reduce, phase == .active else { return }
-        await Task.yield()
-        lift = true
-        do {
-          while !Task.isCancelled {
-            try await Task.sleep(for: .milliseconds(busy ? 1250 : 3400))
-            withAnimation(.easeOut(duration: 0.09)) { blink = true }
-            try await Task.sleep(for: .milliseconds(110))
-            withAnimation(.spring(duration: 0.32, bounce: 0.18)) {
-              blink = false
-              look.toggle()
-            }
-          }
-        } catch {
-          blink = false
-          look = false
-        }
-      }
-      .accessibilityHidden(true)
-  }
 }
 
 struct History: View {

@@ -7,20 +7,35 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0080E41BFCDFCD7B7153BAC3 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70ED56EF7F561D284A023B82 /* Views.swift */; };
+		10D692A368DE170838CE9F0F /* Identity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6611C4C7A88C8E22BF7C771 /* Identity.swift */; };
+		3A9D39CF8F87BF94C376673F /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70ED56EF7F561D284A023B82 /* Views.swift */; };
 		4239C29D3AA385EF62AFED48 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8C28765585A88A3CA34215C /* Pairing.swift */; };
+		42E4FC6B82EC2F9A12A907A0 /* Samples.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9ED4C19D5D549962DB9AA76 /* Samples.swift */; };
+		4343D78D3357B498A4A00D71 /* Directory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27E3F0FB83E51317B13BA15A /* Directory.swift */; };
+		44E173ACF44A794577A16690 /* Identity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6611C4C7A88C8E22BF7C771 /* Identity.swift */; };
 		485B74885C96EE921DE7C8DE /* Face.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEBD381F81F18B515BB168CB /* Face.swift */; };
+		4D9F69A2325F7FF35B3AB6FA /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70ED56EF7F561D284A023B82 /* Views.swift */; };
 		519E5600E1D7D64F49B80242 /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C93B6D44F12753E3D637997 /* Recorder.swift */; };
 		6453FE9D3E08536D554928CF /* Wrist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A4ED3BA77810ED22C8FEA49 /* Wrist.swift */; };
+		6CA2891549C469269644E4BB /* Identity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6611C4C7A88C8E22BF7C771 /* Identity.swift */; };
 		6DC9B181388A444B21273645 /* Phone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C8A8E1FA3C85DC1224ECEB8 /* Phone.swift */; };
 		738A0800460167A0C568DFC2 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = D83057AC61F5BC425547774F /* Link.swift */; };
 		739ECB5E609E93D5E9D81AD1 /* GlassFace.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BEB91155BD7A8D52A6311776 /* GlassFace.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7AE33358D7C8612460AF8455 /* Chats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C86D853FE27D090BEAF1402 /* Chats.swift */; };
+		80E905FE8707F07E0D245DC5 /* Samples.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9ED4C19D5D549962DB9AA76 /* Samples.swift */; };
 		82CAC1EE48CCDE9109AC02F4 /* Brief.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9FBC0586B0552226AAAA7B /* Brief.swift */; };
+		84F961D5F36E4E7CB5FA2E4D /* Mac.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABE29EAA73E69980778BE504 /* Mac.swift */; };
 		858EB824E4130076332074EE /* Brief.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9FBC0586B0552226AAAA7B /* Brief.swift */; };
+		891F34A26B71368D81224654 /* Samples.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9ED4C19D5D549962DB9AA76 /* Samples.swift */; };
 		95C54BDB6B8140852428E895 /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C93B6D44F12753E3D637997 /* Recorder.swift */; };
+		9A12B88B48CE1D4B8B40B75E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0E5AF41987B234AF3A5614EA /* Assets.xcassets */; };
+		C76423CE313447555F5C0070 /* Directory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27E3F0FB83E51317B13BA15A /* Directory.swift */; };
 		C9F779F9224B0BEA4837CD37 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0E5AF41987B234AF3A5614EA /* Assets.xcassets */; };
 		E065C118101691131ADF14F6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0E5AF41987B234AF3A5614EA /* Assets.xcassets */; };
 		E22D29E95027FF2FF7AD912D /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = D83057AC61F5BC425547774F /* Link.swift */; };
 		F06A67F058D5D99BA20A0BB0 /* Wrist.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B3D2BD1C27EFA455D8822A25 /* Wrist.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F6EC8BD657BC81AE3A0E047C /* Directory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27E3F0FB83E51317B13BA15A /* Directory.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -68,10 +83,16 @@
 /* Begin PBXFileReference section */
 		0C8A8E1FA3C85DC1224ECEB8 /* Phone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phone.swift; sourceTree = "<group>"; };
 		0E5AF41987B234AF3A5614EA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		27E3F0FB83E51317B13BA15A /* Directory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Directory.swift; sourceTree = "<group>"; };
 		3A4ED3BA77810ED22C8FEA49 /* Wrist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wrist.swift; sourceTree = "<group>"; };
+		4C86D853FE27D090BEAF1402 /* Chats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chats.swift; sourceTree = "<group>"; };
+		6F8E5B564FC98747FFCEF50C /* GlassBotMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GlassBotMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		70ED56EF7F561D284A023B82 /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
 		7C93B6D44F12753E3D637997 /* Recorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recorder.swift; sourceTree = "<group>"; };
 		9E9FBC0586B0552226AAAA7B /* Brief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brief.swift; sourceTree = "<group>"; };
+		A6611C4C7A88C8E22BF7C771 /* Identity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Identity.swift; sourceTree = "<group>"; };
 		A8C28765585A88A3CA34215C /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
+		ABE29EAA73E69980778BE504 /* Mac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mac.swift; sourceTree = "<group>"; };
 		B3D2BD1C27EFA455D8822A25 /* Wrist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Wrist.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BC623163EB8DEDD62957868E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BEB91155BD7A8D52A6311776 /* GlassFace.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GlassFace.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -79,6 +100,7 @@
 		D83057AC61F5BC425547774F /* Link.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Link.swift; sourceTree = "<group>"; };
 		E0549BC7B92A26976E369E6F /* Shared.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Shared.entitlements; sourceTree = "<group>"; };
 		E4C5ACA3032C9B390BA959DD /* GlassBot.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GlassBot.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E9ED4C19D5D549962DB9AA76 /* Samples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Samples.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -90,9 +112,19 @@
 			path = Watch;
 			sourceTree = "<group>";
 		};
+		0BF6C4F35ABE3AE992575C47 /* Desktop */ = {
+			isa = PBXGroup;
+			children = (
+				ABE29EAA73E69980778BE504 /* Mac.swift */,
+			);
+			path = Desktop;
+			sourceTree = "<group>";
+		};
 		6241274BAA3599B30B90C8C8 = {
 			isa = PBXGroup;
 			children = (
+				A4AC0AEFC385D897532F6301 /* Core */,
+				0BF6C4F35ABE3AE992575C47 /* Desktop */,
 				C4D670FA7F91E2193F584F43 /* Face */,
 				E15C188D6EFAC010316B1D45 /* Phone */,
 				F18B089DCAC5DB02462E7B9F /* Shared */,
@@ -115,10 +147,22 @@
 			isa = PBXGroup;
 			children = (
 				E4C5ACA3032C9B390BA959DD /* GlassBot.app */,
+				6F8E5B564FC98747FFCEF50C /* GlassBotMac.app */,
 				BEB91155BD7A8D52A6311776 /* GlassFace.appex */,
 				B3D2BD1C27EFA455D8822A25 /* Wrist.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A4AC0AEFC385D897532F6301 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				27E3F0FB83E51317B13BA15A /* Directory.swift */,
+				A6611C4C7A88C8E22BF7C771 /* Identity.swift */,
+				E9ED4C19D5D549962DB9AA76 /* Samples.swift */,
+				70ED56EF7F561D284A023B82 /* Views.swift */,
+			);
+			path = Core;
 			sourceTree = "<group>";
 		};
 		C4D670FA7F91E2193F584F43 /* Face */ = {
@@ -133,6 +177,7 @@
 		E15C188D6EFAC010316B1D45 /* Phone */ = {
 			isa = PBXGroup;
 			children = (
+				4C86D853FE27D090BEAF1402 /* Chats.swift */,
 				A8C28765585A88A3CA34215C /* Pairing.swift */,
 				0C8A8E1FA3C85DC1224ECEB8 /* Phone.swift */,
 			);
@@ -170,6 +215,24 @@
 			);
 			productName = GlassBot;
 			productReference = E4C5ACA3032C9B390BA959DD /* GlassBot.app */;
+			productType = "com.apple.product-type.application";
+		};
+		46F20E9A711BB8B25B66693C /* GlassBotMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B7E594DDFC9F0C47E3B72F34 /* Build configuration list for PBXNativeTarget "GlassBotMac" */;
+			buildPhases = (
+				6E1CC95F0281A2BD2A0F1580 /* Sources */,
+				9D222504C3256902763ABF1D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GlassBotMac;
+			packageProductDependencies = (
+			);
+			productName = GlassBotMac;
+			productReference = 6F8E5B564FC98747FFCEF50C /* GlassBotMac.app */;
 			productType = "com.apple.product-type.application";
 		};
 		E0F3FE3E8F090F82C45AF1FF /* GlassFace */ = {
@@ -237,6 +300,7 @@
 				41F82DDCC544247CD10CE35C /* GlassBot */,
 				FEC3B2F8631ACAB6239E3132 /* Wrist */,
 				E0F3FE3E8F090F82C45AF1FF /* GlassFace */,
+				46F20E9A711BB8B25B66693C /* GlassBotMac */,
 			);
 		};
 /* End PBXProject section */
@@ -247,6 +311,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				C9F779F9224B0BEA4837CD37 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9D222504C3256902763ABF1D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9A12B88B48CE1D4B8B40B75E /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -261,6 +333,18 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		6E1CC95F0281A2BD2A0F1580 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4343D78D3357B498A4A00D71 /* Directory.swift in Sources */,
+				6CA2891549C469269644E4BB /* Identity.swift in Sources */,
+				84F961D5F36E4E7CB5FA2E4D /* Mac.swift in Sources */,
+				891F34A26B71368D81224654 /* Samples.swift in Sources */,
+				4D9F69A2325F7FF35B3AB6FA /* Views.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		82B37BE6B6DF5FF20D523943 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -274,10 +358,15 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7AE33358D7C8612460AF8455 /* Chats.swift in Sources */,
+				C76423CE313447555F5C0070 /* Directory.swift in Sources */,
+				10D692A368DE170838CE9F0F /* Identity.swift in Sources */,
 				738A0800460167A0C568DFC2 /* Link.swift in Sources */,
 				4239C29D3AA385EF62AFED48 /* Pairing.swift in Sources */,
 				6DC9B181388A444B21273645 /* Phone.swift in Sources */,
 				519E5600E1D7D64F49B80242 /* Recorder.swift in Sources */,
+				80E905FE8707F07E0D245DC5 /* Samples.swift in Sources */,
+				3A9D39CF8F87BF94C376673F /* Views.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -286,8 +375,12 @@
 			buildActionMask = 2147483647;
 			files = (
 				858EB824E4130076332074EE /* Brief.swift in Sources */,
+				F6EC8BD657BC81AE3A0E047C /* Directory.swift in Sources */,
+				44E173ACF44A794577A16690 /* Identity.swift in Sources */,
 				E22D29E95027FF2FF7AD912D /* Link.swift in Sources */,
 				95C54BDB6B8140852428E895 /* Recorder.swift in Sources */,
+				42E4FC6B82EC2F9A12A907A0 /* Samples.swift in Sources */,
+				0080E41BFCDFCD7B7153BAC3 /* Views.swift in Sources */,
 				6453FE9D3E08536D554928CF /* Wrist.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -361,7 +454,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -438,7 +531,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -518,6 +611,24 @@
 			};
 			name = Debug;
 		};
+		ADC9ECA7F385FBB08F5C1A3A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.glassbot.desktop;
+				PRODUCT_NAME = GlassBotMac;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
 		B6A837EE505DE4E5958ED4F8 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -536,6 +647,24 @@
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
+		};
+		CE2476392BC7AF0AC8D83388 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.glassbot.desktop;
+				PRODUCT_NAME = GlassBotMac;
+				SDKROOT = macosx;
+			};
+			name = Debug;
 		};
 /* End XCBuildConfiguration section */
 
@@ -563,6 +692,15 @@
 			buildConfigurations = (
 				35CAE546D268D3080B2B59F8 /* Debug */,
 				16B7A8330CE9C33DC8ABC800 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B7E594DDFC9F0C47E3B72F34 /* Build configuration list for PBXNativeTarget "GlassBotMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CE2476392BC7AF0AC8D83388 /* Debug */,
+				ADC9ECA7F385FBB08F5C1A3A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

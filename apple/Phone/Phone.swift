@@ -6,7 +6,12 @@ import UserNotifications
   @Environment(\.scenePhase) var phase
   var body: some Scene {
     WindowGroup {
-      NavigationStack { Dashboard(link: link) }
+      Shell(link: link)
+        .task {
+          #if DEBUG
+            if ProcessInfo.processInfo.environment["GLASSBOT_RENDER"] == "1" { await examples() }
+          #endif
+        }
         .preferredColorScheme(.dark)
         .task(id: phase) {
           while phase == .active && !Task.isCancelled {
@@ -25,7 +30,22 @@ import UserNotifications
     }
   }
 }
-
+struct Shell: View {
+  @ObservedObject var link: LinkStore
+  @State var page = 0
+  var body: some View {
+    TabView(selection: $page) {
+      NavigationStack { Dashboard(link: link) }.tabItem {
+        Label("Агент", systemImage: "face.smiling")
+      }.tag(0)
+      NavigationStack { Inbox(link: link) }.tabItem {
+        Label("Чаты", systemImage: "bubble.left.and.bubble.right.fill")
+      }.tag(1)
+      NavigationStack { History(store: link) }.tabItem { Label("История", systemImage: "clock") }
+        .tag(2)
+    }
+  }
+}
 private enum Panel: String, Identifiable {
   case settings, audio, reminder, note, ask
   var id: String { rawValue }
@@ -39,14 +59,18 @@ private struct Dashboard: View {
   @State private var submitting = false
   @FocusState var writing: Bool
   @Environment(\.accessibilityReduceMotion) var reduce
-  var busy: Bool { link.entries.contains { $0.kind == "ask" && $0.state == "running" } }
+  var busy: Bool {
+    link.entries.contains {
+      $0.kind == "ask" && $0.agent == link.current?.id && $0.state == "running"
+    }
+  }
   var heading: String {
     if busy { return "В работе" }
-    if let last = link.entries.first {
+    if let last = link.entries.first(where: { $0.kind != "ask" || $0.agent == link.current?.id }) {
       return ["audio": "Запись сохранена", "reminder": "Напоминание", "note": "Заметка сохранена"][
         last.kind] ?? (last.pending ? "Поручение" : "Ответ")
     }
-    return link.face.name
+    return "GlassBot"
   }
   var body: some View {
     VStack(spacing: 0) {
@@ -56,7 +80,8 @@ private struct Dashboard: View {
           .tracking(1.7)
           .padding(.vertical, 6).padding(.horizontal, 13).foregroundStyle(.mint).background(
             .mint.opacity(0.13), in: Capsule())
-        if let last = link.entries.first {
+        if let last = link.entries.first(where: { $0.kind != "ask" || $0.agent == link.current?.id }
+        ) {
           NavigationLink {
             History(store: link)
           } label: {
@@ -73,13 +98,21 @@ private struct Dashboard: View {
         }
       }.multilineTextAlignment(.center).padding(.horizontal, 24)
       Spacer(minLength: 16)
-      Button {
-        panel = link.pairing == nil ? .note : .ask
-      } label: {
-        Buddy(face: link.face, busy: busy).frame(maxWidth: 250, maxHeight: 250).contentShape(
-          Circle())
-      }.buttonStyle(.plain).accessibilityLabel(
-        link.pairing == nil ? "Написать заметку" : "Поручить агенту")
+      TabView(selection: Binding(get: { link.current?.id ?? "" }, set: { link.choose($0) })) {
+        ForEach(link.directory.agents) { p in
+          VStack(spacing: 5) {
+            Button {
+              panel = .ask
+            } label: {
+              Buddy(face: p.face, busy: busy).frame(maxWidth: 204, maxHeight: 204).contentShape(
+                Circle())
+            }.buttonStyle(.plain).accessibilityLabel("Поручить · " + p.face.name)
+            Text(p.face.name).font(.title3.bold())
+            Text(p.role).multilineTextAlignment(.center).font(.footnote).lineLimit(2)
+              .foregroundStyle(.secondary)
+          }.padding(.bottom, 34).tag(p.id)
+        }
+      }.tabViewStyle(.page(indexDisplayMode: .automatic)).frame(minHeight: 170, maxHeight: 300)
       Spacer(minLength: 20)
       HStack(alignment: .top, spacing: 18) {
         action(.note, "Заметка", "note.text", .mint)
@@ -97,7 +130,9 @@ private struct Dashboard: View {
           Color.blue.gradient, in: Capsule())
       }.buttonStyle(.plain).padding(.top, 28)
       Text(
-        link.pairing == nil ? "Заметки и напоминания работают без Mac" : "Агент · " + link.face.name
+        link.pairing == nil
+          ? "Заметки и напоминания работают без Mac"
+          : link.directory.chats.first(where: { $0.id == link.thread })?.title ?? link.face.name
       )
       .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(
         .vertical, 12)
@@ -116,13 +151,7 @@ private struct Dashboard: View {
             }
           }.tint(.primary)
         }
-        ToolbarItem(placement: .topBarTrailing) {
-          NavigationLink {
-            History(store: link)
-          } label: {
-            Image(systemName: "clock.arrow.circlepath")
-          }.accessibilityLabel("История").tint(.primary)
-        }
+
       }
       .animation(reduce ? nil : .smooth, value: link.entries.first?.id)
       .sensoryFeedback(.selection, trigger: panel)
@@ -214,6 +243,10 @@ private struct Dashboard: View {
         return
       }
     }
+    if mode == .ask {
+      item.agent = link.current?.id
+      item.session = link.thread
+    }
     if link.add(item) {
       text = ""
       saved += 1
@@ -263,3 +296,26 @@ private struct Connections: View {
     }.interactiveDismissDisabled(checking)
   }
 }
+
+#if DEBUG
+  @MainActor private func examples() async {
+    try? await Task.sleep(for: .seconds(1))
+    guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
+    let sample = LinkStore(sample: .sample)
+    let window = UIWindow(windowScene: scene)
+    window.windowLevel = UIWindow.Level(rawValue: -1)
+    window.overrideUserInterfaceStyle = .dark
+    for index in [0, 1] {
+      let controller = UIHostingController(
+        rootView: Shell(link: sample, page: index).preferredColorScheme(.dark))
+      window.rootViewController = controller
+      window.isHidden = false
+      try? await Task.sleep(for: .milliseconds(800))
+      let data = UIGraphicsImageRenderer(bounds: window.bounds).pngData { _ in
+        window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+      }
+      try? data.write(to: URL.cachesDirectory.appending(path: "GlassBot-\(index).png"))
+    }
+    window.isHidden = true
+  }
+#endif

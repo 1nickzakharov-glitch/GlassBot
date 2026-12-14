@@ -152,7 +152,7 @@ async function main(): Promise<void> {
   // Detection talks to CLIs and the network: never block the first paint on it.
   detectProviders(true).catch((err) => console.error("[providers] detection failed", err));
   const scheduler = startScheduler();
-  const wrist = process.env.GLASSBOT_WATCH_IP ? wristServer(process.env.GLASSBOT_WATCH_IP, process.env.GLASSBOT_WATCH_AGENT) : undefined;
+  const wrist = process.env.GLASSBOT_WATCH_IP ? wristServer(process.env.GLASSBOT_WATCH_IP, process.env.GLASSBOT_WATCH_AGENT, 4319, true, process.env.GLASSBOT_WATCH_AGENTS) : undefined;
   if (flags.open) openBrowser(server.url);
 
   let closing = false;

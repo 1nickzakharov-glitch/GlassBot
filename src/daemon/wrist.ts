@@ -1,4 +1,5 @@
-// Explicit opt-in, one agent, no access to the desktop API or approval endpoints.
+import { companion } from "./companion.ts";
+// Explicit opt-in, scoped agents, no access to the desktop API or approval endpoints.
 import { createServer } from "node:https";
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes, timingSafeEqual, X509Certificate } from "node:crypto";
@@ -15,7 +16,7 @@ import { activeRunFor, submit } from "./engine/engine.ts";
 type Receipt = { agent: string; session?: string; message?: string; kind: string };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-export function accept(root: string, agent: string, id: string, kind: string, text: string, audio?: string) {
+export function accept(root: string, agent: string, id: string, kind: string, text: string, audio?: string, session?: string, inbox = false) {
   if (!uuid.test(id) || !["ask", "note", "reminder", "audio"].includes(kind) ||
       typeof text !== "string" || !text.trim() || text.length > 4000) throw Error("invalid");
   const file = join(root, id.toLowerCase());
@@ -23,8 +24,9 @@ export function accept(root: string, agent: string, id: string, kind: string, te
   if (!existsSync(receipt)) {
     if (kind === "ask") {
       if (!getAgent(agent)) throw Error("agent");
-      const title = "Apple Watch";
-      const chat = listSessions().find(s => s.agentId === agent && s.title === title && s.kind === "chat")
+      const title = inbox ? undefined : "Apple Watch";
+      if (session && !listSessions().some(s=>s.id===session && s.agentId===agent && s.kind==="chat")) throw Error("chat");
+      const chat = listSessions().find(s => s.agentId === agent && (session ? s.id === session : s.title === title) && s.kind === "chat")
         ?? createSession({ kind: "chat", agentId: agent, title });
       // Reserve before dispatch. After a crash we prefer manual review to running a command twice.
       writeJsonSync(receipt, { agent, kind, session: chat.id });
@@ -56,11 +58,13 @@ export function accept(root: string, agent: string, id: string, kind: string, te
   return { state: "running", result: run?.status === "awaiting" ? "Подтвердите на Mac" : "Агент работает" };
 }
 
-export function wristServer(host: string, agent = "agent_assistant", port = 4319, showPairing = true) {
+export function wristServer(host: string, agent = "agent_assistant", port = 4319, showPairing = true, scope = "") {
+  const allowed = [...new Set([agent, ...scope.split(",").map(a=>a.trim()).filter(Boolean)])];
+  if (!allowed.every(id=>getAgent(id))) throw Error("Неизвестный агент");
   if (!isIPv4(host) || host === "0.0.0.0" || !getAgent(agent)) throw Error("Укажите IP интерфейса и ID агента");
   const root = join(paths.root(), "watch");
   mkdirSync(root, { recursive: true, mode: 0o700 });
-  const key = join(root, "key.pem"), cert = join(root, "cert.pem"), secret = join(root, "secret-" + createHash("sha256").update(agent).digest("hex").slice(0,16));
+  const key = join(root, "key.pem"), cert = join(root, "cert.pem"), secret = join(root, "secret-" + createHash("sha256").update(scope ? JSON.stringify(allowed) : agent).digest("hex").slice(0,16));
   if (!existsSync(cert) || !existsSync(key) || Date.parse(new X509Certificate(readFileSync(cert)).validTo) <= Date.now()) {
     execFileSync("openssl", ["req","-x509","-newkey","rsa:2048","-nodes","-days","365","-subj","/CN=GlassBot","-keyout",key,"-out",cert], { stdio: "ignore" });
   }
@@ -80,22 +84,28 @@ export function wristServer(host: string, agent = "agent_assistant", port = 4319
         if ((size += c.length) > 8_100_000) return res.writeHead(413).end();
         chunks.push(c);
       }
-      const { id, kind, text, audio } = JSON.parse(Buffer.concat(chunks).toString());
-      const selected = getAgent(agent);
+      const body = JSON.parse(Buffer.concat(chunks).toString());
+      const { id, kind, text, audio, session } = body;
+      const target = body.agent || agent;
+      if (!allowed.includes(target) || (!scope && (session || kind === "workspace"))) return res.writeHead(403).end();
+      const selected = getAgent(target);
       if (!selected) return res.writeHead(404).end();
       const { shape, color } = selected.visual;
       const profile = { name: selected.name, shape, color, eyes: avatarEyes(shape, hashString(shape + ":" + color)) };
+      if (kind === "workspace") {
+        return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(companion(body,allowed)));
+      }
       if (kind === "profile") {
-        return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({profile, state: "done", result: ""}));
+        return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({profile, agentId:target, history:Boolean(scope), state: "done", result: ""}));
       }
       if (typeof id !== "string") throw Error("id");
-      const reply = accept(root, agent, id, kind, text, audio);
+      const reply = accept(root, target, id, kind, text, audio, session, Boolean(scope));
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ...reply, profile }));
     } catch {
       res.writeHead(400).end();
     }
   });
   server.on("error", () => console.error("GlassBot Watch: адрес или порт недоступен"));
-  server.listen(port, host, () => showPairing && console.log("GlassBot Watch · " + agent + " · секрет для iPhone, не публикуйте:\n" + host + "|" + pin + "|" + token));
+  server.listen(port, host, () => showPairing && console.log("GlassBot Watch · " + allowed.join(", ") + (scope ? " (с историей чатов)" : "") + " · секрет для iPhone, не публикуйте:\n" + host + "|" + pin + "|" + token));
   return server;
 }

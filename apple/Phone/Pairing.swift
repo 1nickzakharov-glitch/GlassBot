@@ -6,6 +6,8 @@ import Security
 struct Reply: Decodable {
   let state, result: String
   let profile: AgentFace
+  var agentId: String?
+  var history: Bool?
 }
 struct Pairing {
   let host, pin, token: String
@@ -43,24 +45,37 @@ struct Pairing {
     }
     return status == errSecSuccess
   }
+  func workspace(_ fields: [String: String]) async throws -> Directory {
+    var fields = fields
+    fields["kind"] = "workspace"
+    return try await transmit(fields)
+  }
   func post(_ item: Capture) async throws -> Reply {
+    var fields = ["id": item.id.uuidString, "text": item.text, "kind": item.kind]
+    fields["agent"] = item.agent
+    fields["session"] = item.session
+    if item.kind == "audio" {
+      fields["audio"] = try Data(contentsOf: item.file).base64EncodedString()
+    }
+    return try await transmit(fields)
+  }
+  private func transmit<T: Decodable>(_ fields: [String: String]) async throws -> T {
     var request = URLRequest(
       url: URL(string: "https://" + host + ":4319/capture")!, timeoutInterval: 15)
     request.httpMethod = "POST"
     request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    var fields = ["id": item.id.uuidString, "text": item.text, "kind": item.kind]
-    if item.kind == "audio" {
-      fields["audio"] = try Data(contentsOf: item.file).base64EncodedString()
-    }
     request.httpBody = try JSONEncoder().encode(fields)
     let session = URLSession(configuration: .ephemeral, delegate: Pin(pin), delegateQueue: nil)
     defer { session.finishTasksAndInvalidate() }
     let (data, response) = try await session.data(for: request)
+    if let status = (response as? HTTPURLResponse)?.statusCode, [400, 403, 404].contains(status) {
+      throw URLError(.noPermissionsToReadFile)
+    }
     guard (response as? HTTPURLResponse)?.statusCode == 200 else {
       throw URLError(.badServerResponse)
     }
-    return try JSONDecoder().decode(Reply.self, from: data)
+    return try JSONDecoder().decode(T.self, from: data)
   }
 }
 

@@ -1,3 +1,4 @@
+import { companion } from "./companion.ts";
 // HTTP API. Everything the UI can do goes through here; inputs are validated before they touch the stores.
 import { readFileSync } from "node:fs";
 import { projectRoot } from "./project.ts";
@@ -98,6 +99,7 @@ export function createApi(extra: AppState): Router {
 
   r.get("/api/health", () => ({ ok: true, app: "glasshouse", version: APP_VERSION, pid: process.pid }));
   r.get("/api/state", state);
+  r.post("/api/companion", ctx => companion(expectObject(ctx.body)));
 
   /* sessions */
   r.post("/api/sessions", (ctx) => {

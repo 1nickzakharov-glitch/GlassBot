@@ -32,6 +32,7 @@ struct Home: View {
   @State private var draft: Capture?
   @State private var recording = false
   @State private var menu = false
+  @State private var choosing = false
   @State private var history = false
   @State private var route: String?
   @Environment(\.scenePhase) var phase
@@ -60,37 +61,56 @@ struct Home: View {
           Buddy(face: store.face, busy: latest.kind == "ask" && latest.pending).frame(height: 88)
         }
       } else {
-        ZStack(alignment: .topTrailing) {
-          Button {
-            dictate("ask")
-          } label: {
-            Buddy(face: store.face, busy: false).frame(maxWidth: .infinity, maxHeight: .infinity)
-              .contentShape(Rectangle())
-          }.buttonStyle(.plain).accessibilityLabel("Дать поручение · " + store.face.name)
-          Button {
-            dictate("ask")
-          } label: {
-            Image(systemName: "mic.fill").frame(width: 42, height: 42).background(
-              .blue.gradient, in: Circle())
-          }.buttonStyle(.plain).accessibilityLabel("Диктовать")
-        }
-        HStack {
-          Button {
-            WKInterfaceDevice.current().play(.click)
-            recording = true
-          } label: {
-            Image(systemName: "waveform").foregroundStyle(.yellow)
+        if let person = store.current {
+          let pending = store.entries.filter {
+            $0.pending && $0.kind == "ask" && $0.agent == person.id
           }
-          .accessibilityLabel("Записать голос")
-          Button {
-            WKInterfaceDevice.current().play(.click)
-            menu = true
-          } label: {
-            Image(systemName: "ellipsis")
-          }.accessibilityLabel("Ещё")
-        }.controlSize(.small)
+          let next = store.entries.compactMap(\.due).filter { $0 > Date() }.min()
+          let selected = store.directory.chats.first { $0.id == store.thread }
+          WristPanel(
+            person: person,
+            caption: pending.last?.result ?? selected?.title ?? next.map {
+              "Ближайшее · " + $0.formatted(date: .omitted, time: .shortened)
+            } ?? "Коснитесь для диктовки", busy: !pending.isEmpty, choose: { choosing = true },
+            talk: { dictate("ask") }, record: { recording = true }, more: { menu = true })
+        }
       }
     }
+    .sheet(isPresented: $choosing) {
+      NavigationStack {
+        List {
+          Section("Агенты") {
+            ForEach(store.directory.agents) { p in
+              Button {
+                store.choose(p.id)
+                choosing = false
+              } label: {
+                HStack {
+                  Buddy(face: p.face, busy: false).frame(width: 24, height: 24)
+                  Text(p.face.name).lineLimit(1).minimumScaleFactor(0.65)
+                }
+              }
+            }
+          }
+          Section("Чаты") {
+            ForEach(store.directory.chats) { c in
+              if let person = store.directory.profile(c.agent) {
+                Button {
+                  store.choose(person.id, chat: c.id)
+                  choosing = false
+                } label: {
+                  VStack(alignment: .leading) {
+                    Text(c.title).lineLimit(2)
+                    Text(c.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                  }
+                }
+              }
+            }
+          }
+        }.navigationTitle("Кому")
+      }
+    }
+    .sensoryFeedback(.selection, trigger: store.chosen)
     .animation(reduce ? nil : .smooth(duration: 0.32), value: focused)
     .sensoryFeedback(.success, trigger: store.entries.first(where: { $0.id == focused })?.state) {
       _, new in new == "done"
@@ -137,6 +157,11 @@ struct Home: View {
     .sheet(isPresented: $recording) { Recorder(store: store) }
     .sheet(item: $draft) { item in
       ScrollView {
+        if item.kind == "ask" {
+          Text(
+            store.directory.chats.first(where: { $0.id == store.thread })?.title ?? store.face.name
+          ).font(.caption2).foregroundStyle(.mint)
+        }
         Text(item.text)
         if item.kind == "reminder" {
           Picker("Через", selection: $minutes) {

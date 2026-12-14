@@ -7,14 +7,14 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     GENERATE_INFOPLIST_FILE: YES
-    CURRENT_PROJECT_VERSION: 2
+    CURRENT_PROJECT_VERSION: 3
     MARKETING_VERSION: 0.1.0
     INFOPLIST_KEY_CFBundleDisplayName: GlassBot
 targets:
   GlassBot:
     type: application
     platform: iOS
-    sources: [Phone, {path: Shared, excludes: ["Pixel.png"]}]
+    sources: [Phone, Core, {path: Shared, excludes: ["Pixel.png"]}]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.glassbot.companion
@@ -30,7 +30,7 @@ targets:
   Wrist:
     type: application
     platform: watchOS
-    sources: [Watch, Snapshot, {path: Shared, excludes: ["Pixel.png"]}]
+    sources: [Watch, Core, Snapshot, {path: Shared, excludes: ["Pixel.png"]}]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.glassbot.companion.watchkitapp
@@ -59,3 +59,15 @@ targets:
         CFBundleShortVersionString: "0.1.0"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  GlassBotMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources: [Desktop, Core, Shared/Assets.xcassets]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.glassbot.desktop
+        PRODUCT_NAME: GlassBotMac
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_APP_SANDBOX: NO

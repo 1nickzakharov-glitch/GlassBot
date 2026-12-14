@@ -53,3 +53,25 @@ test("watch TLS: reject wrong credential and browser origins, accept paired note
   assert.equal(await send(token, {origin:"https://example.org"}),403);
   assert.equal(await send(token),200);
 });
+
+import { companion } from "../src/daemon/companion.ts";
+test("companion scopes history and keeps a retry in the selected agent and thread", async t => {
+  const root = await bootDaemon();
+  t.after(async () => { await flushSessions(); await removeDir(root); });
+  await registerOfflineProviders();
+  const agent = "agent_writer", other = "agent_engineer";
+  const scope = [agent, other];
+  const dir = companion({action:"new",agent,title:"Письмо"},scope);
+  const session = dir.selected!;
+  assert.equal(dir.agents.length,2);
+  assert.equal(companion({},[other]).chats.length,0);
+  assert.throws(()=>companion({session},[other]));
+  assert.throws(()=>companion({session,action:"send",text:"wrong"},scope));
+  assert.throws(()=>accept(root,other,randomUUID(),"ask","wrong",undefined,session,true));
+  const id = randomUUID();
+  const send = () => accept(root,agent,id,"ask","hello",undefined,session,true);
+  await waitFor(()=>send().state==="done");
+  assert.equal(companion({session}).messages.length,2);
+  assert.equal(companion({session},scope).messages[0]?.text,"hello");
+  assert.equal(companion({session},scope).chats[0]?.title,"Письмо");
+});
