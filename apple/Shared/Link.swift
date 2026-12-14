@@ -28,7 +28,13 @@ struct Capture: Codable, Identifiable {
   let kind: String
   let text: String
   var state = "waiting"
+  var due: Date?
   var onPhone: Bool?
+  var statusText: String {
+    if kind == "reminder", let due { return due.formatted(date: .abbreviated, time: .shortened) }
+    if kind != "ask" && pending { return "Сохранено на устройстве" }
+    return result
+  }
   var result = "В очереди"
   var pending: Bool { !["done", "error"].contains(state) }
   var icon: String {
@@ -47,12 +53,21 @@ struct Capture: Codable, Identifiable {
       UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: "agentFace")
     }
     #if os(iOS)
+      guard WCSession.isSupported() else { return }
       let session = WCSession.default
+      let recent = entries.filter { $0.kind == "note" || $0.kind == "reminder" }.prefix(3).map {
+        entry in
+        var copy = entry
+        copy.onPhone = true
+        return copy
+      }
       if session.activationState == .activated, session.isPaired, session.isWatchAppInstalled,
         let data = try? JSONEncoder().encode(value),
+        let captures = try? JSONEncoder().encode(recent),
         session.applicationContext["face"] as? Data != data
+          || session.applicationContext["recent"] as? Data != captures
       {
-        try? session.updateApplicationContext(["face": data])
+        try? session.updateApplicationContext(["face": data, "recent": captures])
       }
     #endif
   }
@@ -61,6 +76,7 @@ struct Capture: Codable, Identifiable {
   private var player: AVAudioPlayer?
   #if os(iOS)
     @Published var pairing = Pairing.load()
+    @Published var macOnline = false
     private var nextProfile = Date.distantPast
     private var sending = Set<UUID>()
     private var retryAfter: [UUID: Date] = [:]
@@ -103,18 +119,28 @@ struct Capture: Codable, Identifiable {
       guard next[index].pending else { return }
       next[index] = item
     } else {
-      next.insert(item, at: 0)
+      next.insert(item, at: next.firstIndex(where: { $0.date < item.date }) ?? next.endIndex)
     }
     do {
       try JSONEncoder().encode(next).write(
         to: Self.archive, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
       entries = next
+      #if os(iOS)
+        if item.kind == "note" || item.kind == "reminder" { updateFace(face) }
+      #else
+        Brief(
+          dates: Array(next.compactMap(\.due).filter { $0 > Date() }.sorted().prefix(12)),
+          tasks: next.filter { $0.kind == "ask" && $0.pending }.count
+        ).publish()
+      #endif
     } catch { problem = error.localizedDescription }
   }
 
-  func add(_ item: Capture) {
+  @discardableResult func add(_ item: Capture) -> Bool {
     save(item)
+    guard entries.contains(where: { $0.id == item.id }) else { return false }
     sync()
+    return true
   }
 
   private func receive(_ data: Data) {
@@ -147,8 +173,12 @@ struct Capture: Codable, Identifiable {
         Task {
           do {
             let response = try await pairing.post(Capture(kind: "profile", text: ""))
-            if self.pairing?.token == pairing.token { updateFace(response.profile) }
+            if self.pairing?.token == pairing.token {
+              macOnline = true
+              updateFace(response.profile)
+            }
           } catch {
+            macOnline = false
             if force { problem = "Не удалось подключиться. Проверьте Mac и ключ." }
           }
         }
@@ -164,10 +194,12 @@ struct Capture: Codable, Identifiable {
             let response = try await pairing.post(item)
             guard self.pairing?.token == pairing.token else { return }
             updateFace(response.profile)
+            macOnline = true
             retryAfter[item.id] = nil
             updated.result = response.result
             updated.state = response.state
           } catch {
+            macOnline = false
             retryAfter[item.id] = Date().addingTimeInterval(16)
             updated.result =
               (error as? URLError)?.code == .badServerResponse
@@ -181,7 +213,8 @@ struct Capture: Codable, Identifiable {
       }
     #else
       guard WCSession.default.activationState == .activated else { return }
-      for item in entries.reversed() where item.pending {
+      for item in entries.reversed()
+      where item.pending && (item.kind == "ask" || item.onPhone != true) {
         if item.kind == "audio" && item.onPhone != true {
           let session = WCSession.default
           guard !session.outstandingFileTransfers.contains(where: { $0.file.fileURL == item.file }),
@@ -199,6 +232,9 @@ struct Capture: Codable, Identifiable {
     guard WCSession.isSupported(), let data = try? JSONEncoder().encode(item) else { return }
     let session = WCSession.default
     guard session.activationState == .activated else { return }
+    #if os(iOS)
+      guard session.isPaired && session.isWatchAppInstalled else { return }
+    #endif
     let packet = ["capture": data]
     if session.isReachable {
       session.sendMessage(packet, replyHandler: nil) { _ in
@@ -227,6 +263,15 @@ struct Capture: Codable, Identifiable {
     _ session: WCSession, didReceiveApplicationContext context: [String: Any]
   ) {
     #if os(watchOS)
+      if let data = context["recent"] as? Data,
+        let items = try? JSONDecoder().decode([Capture].self, from: data)
+      {
+        Task { @MainActor in
+          for item in items where !self.entries.contains(where: { $0.id == item.id }) {
+            self.save(item)
+          }
+        }
+      }
       if let data = context["face"] as? Data,
         let face = try? JSONDecoder().decode(AgentFace.self, from: data)
       {
@@ -241,6 +286,9 @@ struct Capture: Codable, Identifiable {
     self.session(session, didReceiveMessage: userInfo)
   }
   #if os(iOS)
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+      Task { @MainActor in self.updateFace(self.face) }
+    }
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
     nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
@@ -260,6 +308,9 @@ struct Capture: Codable, Identifiable {
 struct Buddy: View {
   @Environment(\.accessibilityReduceMotion) var reduce
   @State private var lift = false
+  @State private var blink = false
+  @State private var look = false
+  @Environment(\.scenePhase) var phase
   let face: AgentFace
   var busy: Bool
   var body: some View {
@@ -280,7 +331,9 @@ struct Buddy: View {
         ForEach(face.eyes.indices, id: \.self) { index in
           let eye = face.eyes[index]
           Capsule().fill(.white).frame(width: unit * eye.width, height: unit * eye.height)
+            .scaleEffect(x: 1, y: blink ? 0.12 : 1)
             .rotationEffect(.degrees(eye.angle))
+            .offset(x: look ? (eye.angle > 0 ? 4 : -4) * unit : 0)
             .position(x: unit * eye.x, y: unit * eye.y)
         }
       }.frame(width: 48 * unit, height: 48 * unit)
@@ -290,7 +343,28 @@ struct Buddy: View {
       .animation(
         reduce ? nil : .easeInOut(duration: busy ? 0.55 : 1.9).repeatForever(), value: lift
       )
-      .onAppear { lift = true }
+      .task(id: "\(phase)-\(busy)-\(reduce)") {
+        lift = false
+        blink = false
+        look = false
+        guard !reduce, phase == .active else { return }
+        await Task.yield()
+        lift = true
+        do {
+          while !Task.isCancelled {
+            try await Task.sleep(for: .milliseconds(busy ? 1250 : 3400))
+            withAnimation(.easeOut(duration: 0.09)) { blink = true }
+            try await Task.sleep(for: .milliseconds(110))
+            withAnimation(.spring(duration: 0.32, bounce: 0.18)) {
+              blink = false
+              look.toggle()
+            }
+          }
+        } catch {
+          blink = false
+          look = false
+        }
+      }
       .accessibilityHidden(true)
   }
 }
@@ -313,14 +387,16 @@ struct History: View {
                 Button("Слушать", systemImage: "play.fill") { store.play(item) }
               }
               Divider()
-              Text(item.result).foregroundStyle(item.state == "error" ? .orange : .mint)
-              if item.pending { Button("Обновить") { store.sync(force: true) } }
+              Text(item.statusText).foregroundStyle(item.state == "error" ? .orange : .mint)
+              if item.pending && item.kind == "ask" {
+                Button("Обновить") { store.sync(force: true) }
+              }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
           }
         } label: {
           VStack(alignment: .leading) {
             Label(item.text, systemImage: item.icon).lineLimit(2)
-            Text(item.result).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            Text(item.statusText).font(.caption).foregroundStyle(.secondary).lineLimit(2)
           }
         }
       }

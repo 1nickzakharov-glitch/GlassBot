@@ -32,6 +32,10 @@ struct Home: View {
   @State private var draft: Capture?
   @State private var recording = false
   @State private var menu = false
+  @State private var history = false
+  @State private var route: String?
+  @Environment(\.scenePhase) var phase
+  @Environment(\.accessibilityReduceMotion) var reduce
   @State private var minutes = 15
   @State private var focused: UUID?
   var body: some View {
@@ -40,14 +44,20 @@ struct Home: View {
         Button {
           focused = nil
         } label: {
-          Text(latest.pending ? "В РАБОТЕ  ×" : "ЗАКРЫТЬ  ×")
-            .font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(1.2)
-            .foregroundStyle(.mint).padding(.horizontal, 9).padding(.vertical, 3)
-            .background(.mint.opacity(0.18), in: Capsule())
+          Text(
+            latest.kind != "ask" ? "СОХРАНЕНО  ×" : latest.pending ? "В РАБОТЕ  ×" : "ЗАКРЫТЬ  ×"
+          )
+          .font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(1.2)
+          .foregroundStyle(.mint).padding(.horizontal, 9).padding(.vertical, 3)
+          .background(.mint.opacity(0.18), in: Capsule())
         }.buttonStyle(.plain)
         ScrollView {
-          Text(latest.result).font(.callout).multilineTextAlignment(.center)
-          Buddy(face: store.face, busy: latest.pending).frame(height: 88)
+          Text(latest.kind == "ask" ? latest.result : latest.text).font(.callout)
+            .multilineTextAlignment(.center)
+          if latest.kind == "reminder" {
+            Text(latest.statusText).font(.caption2).foregroundStyle(.mint)
+          }
+          Buddy(face: store.face, busy: latest.kind == "ask" && latest.pending).frame(height: 88)
         }
       } else {
         ZStack(alignment: .topTrailing) {
@@ -66,12 +76,14 @@ struct Home: View {
         }
         HStack {
           Button {
+            WKInterfaceDevice.current().play(.click)
             recording = true
           } label: {
             Image(systemName: "waveform").foregroundStyle(.yellow)
           }
           .accessibilityLabel("Записать голос")
           Button {
+            WKInterfaceDevice.current().play(.click)
             menu = true
           } label: {
             Image(systemName: "ellipsis")
@@ -79,6 +91,34 @@ struct Home: View {
         }.controlSize(.small)
       }
     }
+    .animation(reduce ? nil : .smooth(duration: 0.32), value: focused)
+    .sensoryFeedback(.success, trigger: store.entries.first(where: { $0.id == focused })?.state) {
+      _, new in new == "done"
+    }
+    .simultaneousGesture(
+      DragGesture(minimumDistance: 30).onEnded { value in
+        if focused == nil && value.translation.height < -30 { menu = true }
+      }
+    )
+    .onOpenURL { url in
+      guard url.scheme == "glassbot", !recording, draft == nil else { return }
+      focused = nil
+      menu = false
+      history = false
+      route = url.host
+    }
+    .task(id: "\(phase)-\(route ?? "")") {
+      guard phase == .active, let action = route else { return }
+      do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+      route = nil
+      switch action {
+      case "ask", "note": dictate(action)
+      case "history": history = true
+      case "audio": recording = true
+      default: break
+      }
+    }
+    .sheet(isPresented: $history) { NavigationStack { History(store: store) } }
     .sheet(isPresented: $menu) {
       NavigationStack {
         List {
@@ -124,6 +164,7 @@ struct Home: View {
       store.problem = "Откройте приложение повторно"
       return
     }
+    WKInterfaceDevice.current().play(.click)
     controller.presentTextInputController(withSuggestions: nil, allowedInputMode: .plain) { words in
       guard let text = (words?.first as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
         !text.isEmpty
@@ -173,93 +214,14 @@ struct Home: View {
         local = Capture(
           id: item.id, kind: "reminder",
           text: Date().addingTimeInterval(interval).formatted() + " · " + item.text,
-          result: "Напоминание на часах создано")
+          due: Date().addingTimeInterval(interval), result: "Напоминание на часах создано")
       } catch {
         store.problem = error.localizedDescription
         return
       }
     }
-    store.add(local)
+    guard store.add(local) else { return }
     focused = local.id
     WKInterfaceDevice.current().play(.success)
-  }
-}
-
-struct Recorder: View {
-  @ObservedObject var store: LinkStore
-  @Environment(\.dismiss) var dismiss
-  @State private var recorder: AVAudioRecorder?
-  @State private var item = Capture(kind: "audio", text: "Голосовая заметка")
-  @State private var paused = false
-  @State private var elapsed = 0
-  var body: some View {
-    VStack {
-      HStack {
-        Image(systemName: "waveform").font(.title)
-        Buddy(face: store.face, busy: !paused).frame(width: 54, height: 54)
-      }
-      HStack {
-        Text(paused ? "ПАУЗА" : "LIVE").font(.caption2.bold()).padding(4).background(
-          .orange, in: Capsule())
-        Text(String(format: "%02d:%02d", elapsed / 60, elapsed % 60)).monospacedDigit()
-      }
-      HStack {
-        Button {
-          if paused {
-            paused = !(recorder?.record() ?? false)
-          } else {
-            recorder?.pause()
-            paused = true
-          }
-        } label: {
-          Image(systemName: paused ? "play.fill" : "pause.fill")
-        }
-        Button {
-          finish()
-        } label: {
-          Image(systemName: "checkmark")
-        }
-      }.tint(.orange).disabled(recorder == nil)
-    }.foregroundStyle(.black).containerBackground(.yellow, for: .navigation)
-      .background(Color.yellow.ignoresSafeArea())
-      .task {
-        do {
-          guard await AVAudioApplication.requestRecordPermission() else {
-            store.problem = "Разрешите доступ к микрофону."
-            dismiss()
-            return
-          }
-          let session = AVAudioSession.sharedInstance()
-          try session.setCategory(.record)
-          try session.setActive(true)
-          let audio = try AVAudioRecorder(
-            url: item.file,
-            settings: [
-              AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 16000, AVNumberOfChannelsKey: 1,
-              AVEncoderBitRateKey: 32000,
-            ])
-          guard !Task.isCancelled, audio.record() else { throw URLError(.cannotCreateFile) }
-          recorder = audio
-          while !Task.isCancelled && recorder != nil {
-            elapsed = Int(audio.currentTime)
-            if elapsed >= 300 || (!paused && !audio.isRecording) {
-              finish()
-              break
-            }
-            try? await Task.sleep(for: .milliseconds(250))
-          }
-        } catch {
-          store.problem = error.localizedDescription
-          dismiss()
-        }
-      }.onDisappear { finish() }
-  }
-  func finish() {
-    guard let audio = recorder else { return }
-    recorder = nil
-    audio.stop()
-    try? AVAudioSession.sharedInstance().setActive(false)
-    store.add(item)
-    dismiss()
   }
 }
