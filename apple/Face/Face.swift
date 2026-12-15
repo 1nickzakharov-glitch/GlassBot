@@ -30,10 +30,22 @@ struct Shortcut: Widget {
   }
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: Provider()) { _ in
-      Image(systemName: icon).font(.title3).widgetAccentable()
-        .containerBackground(.black, for: .widget)
-        .widgetURL(URL(string: "glassbot://" + kind))
-        .accessibilityLabel(title)
+      Group {
+        if kind == "GlassBot" {
+          ZStack {
+            Circle().fill(Color(red: 0.325, green: 0.73, blue: 0.655))
+            HStack(spacing: 2) {
+              Capsule().frame(width: 3, height: 7)
+              Capsule().frame(width: 4, height: 9)
+            }.rotationEffect(.degrees(19)).offset(x: -3, y: -2).blendMode(.destinationOut)
+          }.compositingGroup().widgetAccentable()
+        } else {
+          Image(systemName: icon).font(.title3).widgetAccentable()
+        }
+      }
+      .containerBackground(.black, for: .widget)
+      .widgetURL(URL(string: "glassbot://" + kind))
+      .accessibilityLabel(title)
     }.configurationDisplayName(title).description("GlassBot").supportedFamilies([
       .accessoryCircular, .accessoryCorner,
     ])

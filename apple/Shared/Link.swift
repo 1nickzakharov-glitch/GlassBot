@@ -34,6 +34,10 @@ struct Capture: Codable, Identifiable {
   var current: Profile? { directory.agents.first { $0.id == chosen } ?? directory.agents.first }
   func choose(_ id: String, chat: String? = nil) {
     chosen = id
+    #if os(watchOS)
+      UserDefaults.standard.set(id, forKey: "wristAgent")
+      UserDefaults.standard.set(chat, forKey: "wristThread")
+    #endif
     thread = chat
     if let current { updateFace(current.face) }
   }
@@ -125,6 +129,17 @@ struct Capture: Codable, Identifiable {
         return
       }
     }
+    #if os(watchOS)
+      if let data = UserDefaults.standard.data(forKey: "wristTeam"),
+        let team = try? JSONDecoder().decode(Directory.self, from: data), !team.agents.isEmpty
+      {
+        directory = team
+      }
+      if let id = UserDefaults.standard.string(forKey: "wristAgent"), directory.profile(id) != nil {
+        chosen = id
+        thread = UserDefaults.standard.string(forKey: "wristThread")
+      }
+    #endif
     if WCSession.isSupported() {
       WCSession.default.delegate = self
       WCSession.default.activate()
@@ -334,7 +349,17 @@ struct Capture: Codable, Identifiable {
       if let data = context["team"] as? Data,
         let team = try? JSONDecoder().decode(Directory.self, from: data)
       {
-        Task { @MainActor in self.replace(team) }
+        Task { @MainActor in
+          // Cache only identities for offline startup, never transcript previews.
+          let roster = Directory(agents: team.agents)
+          UserDefaults.standard.set(try? JSONEncoder().encode(roster), forKey: "wristTeam")
+          self.replace(team)
+          if let id = self.chosen, let saved = UserDefaults.standard.string(forKey: "wristThread"),
+            team.chats.contains(where: { $0.id == saved && $0.agent == id })
+          {
+            self.thread = saved
+          }
+        }
         return
       }
       if let data = context["face"] as? Data,

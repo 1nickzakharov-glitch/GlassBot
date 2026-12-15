@@ -4,6 +4,7 @@ import { wristServer } from "./wrist.ts";
 // Starts the local runtime, bundles the UI and opens it in the default browser.
 import { spawn } from "node:child_process";
 import { unlinkSync } from "node:fs";
+import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import lockfile from "proper-lockfile";
@@ -18,7 +19,7 @@ import { GeminiCliProvider } from "./providers/gemini.ts";
 import { MockProvider } from "./providers/mock.ts";
 import { createCompatProviders } from "./providers/openai-compatible.ts";
 import { loadSkills } from "./skills/registry.ts";
-import { SEED_VERSION, loadAgents, seedAgents } from "./store/agents.ts";
+import { SEED_VERSION, loadAgents, seedAgents, listAgents, updateAgent } from "./store/agents.ts";
 import { loadConfig, saveConfig } from "./store/config.ts";
 import { flushSessions, loadSessions } from "./store/sessions.ts";
 import { readJsonSync, writeJsonSync } from "./store/json.ts";
@@ -110,7 +111,10 @@ async function lockDataDirectory(open: boolean): Promise<(() => Promise<void>) |
 async function main(): Promise<void> {
   const flags = parseFlags(process.argv.slice(2));
   if (flags.version) { console.log(APP_VERSION); return; }
-  if (flags.dataDir) setDataDir(flags.dataDir);
+  const watchLab = process.argv.slice(2).includes("--watch-local");
+  if (watchLab && (flags.dataDir || flags.mock)) throw Error("Use a dedicated local Watch profile");
+  if (watchLab) setDataDir(resolve(homedir(), "Library/Application Support/GlassBot/WatchLocal"));
+  else if (flags.dataDir) setDataDir(flags.dataDir);
   if (!process.features.typescript) {
     console.error("GlassBot needs Node.js 22.18+ (native TypeScript). Current: " + process.version);
     process.exit(1);
@@ -124,7 +128,17 @@ async function main(): Promise<void> {
   const preferred = flags.port ?? (validPort(config.port) ? config.port : 4317);
   loadAgents();
   if (config.seedVersion < SEED_VERSION) {
-    seedAgents();
+    seedAgents(watchLab ? "ru" : undefined);
+    if (watchLab && !config.seedVersion) {
+      config.settings = { ...config.settings, language: "ru", theme: "light",
+        defaultProviderId: "ollama", defaultModel: "qwen2.5:1.5b" };
+      config.onboardingDone = true;
+      for (const a of listAgents()) updateAgent(a.id, {
+        providerId: "ollama", model: "qwen2.5:1.5b", accessMode: "chat",
+        persona: a.persona + " Отвечай по-русски, кратко, в 1–3 предложениях для экрана часов.",
+        permissions: { files: "deny", exec: "deny", browser: "deny", web: "deny" }
+      });
+    }
     config.seedVersion = SEED_VERSION;
     saveConfig();
   }
@@ -132,7 +146,9 @@ async function main(): Promise<void> {
   loadSkills();
   loadLedger();
 
-  const providers: Provider[] = flags.mock
+  const providers: Provider[] = watchLab
+    ? createCompatProviders().filter(p => p.def.id === "ollama")
+    : flags.mock
     ? [new MockProvider()]
     : [...createCompatProviders(), new ClaudeCodeProvider(), new CodexProvider(), new GeminiCliProvider()];
   registerProviders(providers);
@@ -152,7 +168,7 @@ async function main(): Promise<void> {
   // Detection talks to CLIs and the network: never block the first paint on it.
   detectProviders(true).catch((err) => console.error("[providers] detection failed", err));
   const scheduler = startScheduler();
-  const wrist = process.env.GLASSBOT_WATCH_IP ? wristServer(process.env.GLASSBOT_WATCH_IP, process.env.GLASSBOT_WATCH_AGENT, 4319, true, process.env.GLASSBOT_WATCH_AGENTS, process.env.GLASSBOT_PHONE_UI === "1") : undefined;
+  const wrist = process.env.GLASSBOT_WATCH_IP ? wristServer(process.env.GLASSBOT_WATCH_IP, process.env.GLASSBOT_WATCH_AGENT, 4319, true, process.env.GLASSBOT_WATCH_AGENTS, !watchLab && process.env.GLASSBOT_PHONE_UI === "1") : undefined;
   if (flags.open) openBrowser(server.url);
 
   let closing = false;

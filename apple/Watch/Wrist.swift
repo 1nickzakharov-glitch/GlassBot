@@ -8,7 +8,7 @@ import WatchKit
   @Environment(\.scenePhase) var phase
   var body: some Scene {
     WindowGroup {
-      NavigationStack { Home(store: link) }
+      Home(store: link)
         .task(id: phase) {
           while phase == .active && !Task.isCancelled {
             link.sync()
@@ -71,7 +71,7 @@ struct Home: View {
             person: person,
             caption: pending.first?.result ?? selected?.title ?? next.map {
               "Ближайшее · " + $0.formatted(date: .omitted, time: .shortened)
-            } ?? "Коснитесь для диктовки", busy: !pending.isEmpty, choose: { choosing = true },
+            } ?? "", busy: !pending.isEmpty, choose: { choosing = true },
             talk: { dictate("ask") }, record: { recording = true }, more: { menu = true },
             details: {
               if let first = pending.first {
@@ -83,7 +83,10 @@ struct Home: View {
               } else {
                 dictate("ask")
               }
-            }, count: pending.count, reminder: pending.isEmpty && selected == nil && next != nil)
+            }, count: pending.count, reminder: pending.isEmpty && selected == nil && next != nil
+          )
+          .ignoresSafeArea(.container, edges: .top)
+          .animation(reduce ? nil : .smooth(duration: 0.25), value: person.id)
         }
       }
     }
@@ -128,7 +131,18 @@ struct Home: View {
     }
     .simultaneousGesture(
       DragGesture(minimumDistance: 30).onEnded { value in
-        if focused == nil && value.translation.height < -30 { menu = true }
+        guard focused == nil else { return }
+        let dx = value.translation.width
+        let dy = value.translation.height
+        if abs(dy) > abs(dx) {
+          if dy < -30 { menu = true }
+          return
+        }
+        let agents = store.directory.agents
+        guard abs(dx) > 36, agents.count > 1,
+          let index = agents.firstIndex(where: { $0.id == store.current?.id })
+        else { return }
+        store.choose(agents[(index + (dx < 0 ? 1 : -1) + agents.count) % agents.count].id)
       }
     )
     .onOpenURL { url in
@@ -136,6 +150,7 @@ struct Home: View {
       focused = nil
       menu = false
       history = false
+      choosing = false
       route = url.host
     }
     .task(id: "\(phase)-\(route ?? "")") {

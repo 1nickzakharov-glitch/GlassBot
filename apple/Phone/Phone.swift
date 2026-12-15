@@ -55,6 +55,11 @@ struct Workspace: View {
             } label: {
               Label("Mac и Apple Watch", systemImage: "applewatch")
             }.tint(.primary)
+            NavigationLink {
+              WatchGuide()
+            } label: {
+              Label("GlassBot на циферблате", systemImage: "applewatch.watchface")
+            }
           } footer: {
             Text(link.watchState)
           }
@@ -347,5 +352,41 @@ private struct Connections: View {
       }.navigationTitle("Mac и Apple Watch").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Закрыть") { dismiss() }.disabled(checking) }
     }.interactiveDismissDisabled(checking)
+  }
+}
+
+private struct WatchGuide: View {
+  var body: some View {
+    List {
+      Section {
+        Text(
+          "Удерживайте циферблат на часах и выберите «Изменить». Для первой настройки подойдёт Modular («Модули»)."
+        )
+        Text(
+          "Смахните влево до расширений. Коснитесь нужного места, прокрутите до GlassBot и выберите действие. Нажмите колёсико для сохранения."
+        )
+      } header: {
+        Text("Как добавить")
+      } footer: {
+        Text(
+          "В списке новых циферблатов GlassBot не появится. Его действия добавляются на существующий циферблат."
+        )
+      }
+      Section("В центре") { Label("Сводка · напоминание и задачи", systemImage: "list.bullet") }
+      Section("В круглых ячейках") {
+        Label("Агент · открыть GlassBot", systemImage: "face.smiling")
+        Label("Диктовать · дать поручение", systemImage: "mic.fill")
+        Label("Диктофон · открыть запись", systemImage: "waveform")
+        Label("Заметка · надиктовать текст", systemImage: "note.text")
+      }
+      Section("Чтобы агент оставался на экране") {
+        Text(
+          "На часах откройте Настройки → Основные → Возврат к циферблату → GlassBot. Выберите индивидуальную настройку и «Через 1 час»."
+        )
+        Text(
+          "Дисплей всё равно гаснет. В разделе «Экран и яркость» выберите 70 секунд для пробуждения касанием."
+        )
+      }
+    }.navigationTitle("Циферблат").navigationBarTitleDisplayMode(.inline)
   }
 }

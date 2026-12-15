@@ -64,6 +64,12 @@ final class LocalWindow: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     web.allowsMagnification = true
   }
   func start() {
+    #if DEBUG
+      if let folder = ProcessInfo.processInfo.environment["GLASSBOT_WATCH_PREVIEW"] {
+        renderWatch(folder)
+        return
+      }
+    #endif
     failed = false
     attempt?.cancel()
     attempt = Task {
@@ -169,6 +175,11 @@ final class LocalWindow: NSObject, ObservableObject, WKNavigationDelegate, WKUID
           }
         }
         try? await Task.sleep(for: .milliseconds(700))
+        // Offscreen WebKit may suspend CSS animations before their first frame.
+        _ = try? await webView.evaluateJavaScript(
+          "document.getAnimations().filter(a => a.effect?.getTiming().iterations === 1).forEach(a => a.finish()); true"
+        )
+        try? await Task.sleep(for: .milliseconds(180))
         if let img = try? await webView.takeSnapshot(configuration: nil),
           let data = img.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data)
         {
@@ -189,23 +200,22 @@ final class LocalWindow: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     let people = Directory.starters.agents
     let watch = HStack(spacing: 22) {
       ForEach(0..<3, id: \.self) { i in
-        VStack(spacing: 3) {
-          Text("10:09").font(.system(size: 12, weight: .medium)).frame(
-            maxWidth: .infinity, alignment: .trailing
-          ).padding(.trailing, 12)
+        ZStack(alignment: .topTrailing) {
+          Text("10:09").font(.system(size: 13, weight: .medium, design: .rounded))
+            .padding(.trailing, 12).padding(.top, 8)
           WristPanel(
             person: people[i],
-            caption: ["План на сегодня", "Агент работает…", "Ближайшее · 14:00"][i], busy: i == 1,
+            caption: ["", "Агент работает…", "Ближайшее · 14:00"][i], busy: i == 1,
             choose: {}, talk: {}, record: {}, more: {}, details: {}, count: i == 1 ? 2 : 0,
             reminder: i == 2)
-        }.padding(.horizontal, 9).padding(.vertical, 6).frame(width: 162, height: 197).background(
+        }.padding(.horizontal, 5).padding(.bottom, 4).frame(width: 162, height: 197).background(
           .black, in: RoundedRectangle(cornerRadius: 36)
         ).overlay(RoundedRectangle(cornerRadius: 36).stroke(.white.opacity(0.18), lineWidth: 2))
       }
     }.padding(26).background(Color(white: 0.085)).environment(\.colorScheme, .dark)
     let renderer = ImageRenderer(content: watch)
     renderer.scale = 3
-    if let cg = renderer.cgImage { save(NSBitmapImageRep(cgImage: cg), "Watch-4") }
+    if let cg = renderer.cgImage { save(NSBitmapImageRep(cgImage: cg), "Watch-8") }
     NSApp.terminate(nil)
   }
 #endif

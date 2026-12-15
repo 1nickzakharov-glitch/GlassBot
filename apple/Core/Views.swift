@@ -126,42 +126,54 @@ struct WristPanel: View {
   var count: Int
   var reminder: Bool
   var body: some View {
-    VStack(spacing: 3) {
-      Button(action: choose) {
-        HStack(spacing: 4) {
-          Text(person.face.name).lineLimit(1).minimumScaleFactor(0.7)
-          Image(systemName: "chevron.down").font(.system(size: 9))
-        }
-        .font(.system(size: 13, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 20)
-        .contentShape(Rectangle())
-      }
+    VStack(spacing: 0) {
+      HStack(spacing: 0) {
+        Button(action: choose) {
+          HStack(spacing: 3) {
+            Text(person.face.name).lineLimit(1).allowsTightening(true).minimumScaleFactor(0.71)
+            Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+          }.font(.system(size: 13, weight: .semibold, design: .rounded))
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .contentShape(Rectangle())
+        }.accessibilityHint("Выбрать агента или чат")
+        // Reserve the trailing corner for the system clock, including 24-hour time.
+        Color.clear.frame(width: 52, height: 1).allowsHitTesting(false)
+      }.padding(.leading, 12).padding(.top, 2)
       Button(action: talk) {
-        Buddy(face: person.face, busy: busy).frame(maxWidth: .infinity, maxHeight: .infinity)
+        ZStack {
+          Buddy(face: person.face, busy: busy)
+            .id(person.id)
+            .transition(.opacity.combined(with: .scale(scale: 0.9)))
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+      }.accessibilityLabel("Диктовать · " + person.face.name)
+      if !caption.isEmpty {
+        Button(action: details) {
+          HStack(spacing: 4) {
+            if busy {
+              Image(systemName: "waveform").font(.system(size: 11, weight: .medium))
+                .foregroundStyle(
+                  .mint)
+            } else {
+              Image(systemName: reminder ? "bell.fill" : "bubble.left.fill").font(.system(size: 9))
+                .foregroundStyle(reminder ? Color.orange : .secondary)
+            }
+            Text(caption).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(
+              0.75)
+            if count > 1 {
+              Text(String(count)).font(.system(size: 10, weight: .bold)).padding(.horizontal, 4)
+                .background(.mint.opacity(0.18), in: Capsule())
+            }
+          }.foregroundStyle(busy ? Color.mint : .secondary).frame(
+            maxWidth: .infinity, minHeight: 19
+          )
           .contentShape(Rectangle())
-      }.accessibilityLabel("Диктовать")
-      Button(action: details) {
-        HStack(spacing: 4) {
-          if busy {
-            Image(systemName: "waveform").font(.system(size: 11, weight: .medium)).foregroundStyle(
-              .mint)
-          } else {
-            Image(systemName: reminder ? "bell.fill" : "bubble.left.fill").font(.system(size: 9))
-              .foregroundStyle(reminder ? Color.orange : .secondary)
-          }
-          Text(caption).font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(
-            0.75)
-          if count > 1 {
-            Text(String(count)).font(.system(size: 10, weight: .bold)).padding(.horizontal, 4)
-              .background(.mint.opacity(0.18), in: Capsule())
-          }
-        }.foregroundStyle(busy ? Color.mint : .secondary).frame(maxWidth: .infinity, minHeight: 19)
-          .contentShape(Rectangle())
+        }
       }
-      HStack(spacing: 8) {
+      HStack(spacing: 6) {
         key("waveform", "Диктофон", .yellow, record)
         key("mic.fill", "Диктовать", .white, talk)
         key("ellipsis", "Меню", .white, more)
-      }.padding(.bottom, 2)
+      }.padding(.bottom, 1)
     }.buttonStyle(.plain)
   }
   func key(_ icon: String, _ label: String, _ color: Color, _ action: @escaping () -> Void)
