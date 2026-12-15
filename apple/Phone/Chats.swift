@@ -6,31 +6,39 @@ struct Inbox: View {
   @State private var newAgent: Profile?
   @State private var title = ""
   @State private var opening: Conversation?
+  private func inbox(_ person: Profile) -> Conversation? {
+    link.directory.chats.first { $0.inbox == true && $0.agent == person.id }
+  }
+  private var threads: [Conversation] { link.directory.chats.filter { $0.inbox != true } }
   var body: some View {
     List {
       Section("Агенты") {
         ForEach(
           link.directory.agents.filter {
-            search.isEmpty || ($0.face.name + $0.role).localizedCaseInsensitiveContains(search)
+            search.isEmpty || ($0.face.name + $0.role + (inbox($0)?.preview ?? "")).localizedCaseInsensitiveContains(search)
           }
         ) { p in
           NavigationLink {
             ThreadScreen(link: link, person: p, chat: nil)
           } label: {
-            AgentRow(person: p)
+            if let chat = inbox(p) {
+              ChatRow(chat: chat, person: p)
+            } else {
+              AgentRow(person: p)
+            }
           }
         }
       }
-      Section("Чаты") {
-        if link.directory.chats.isEmpty {
+      Section("Отдельные чаты") {
+        if threads.isEmpty && search.isEmpty {
           Text(
             link.pairing == nil
               ? "Выберите агента для локального диалога. Для ответов и общей истории подключите Mac."
-              : "Здесь появятся чаты, доступные по вашему ключу."
+              : link.historyAccess ? "Для отдельной темы нажмите кнопку нового чата вверху." : "Для создания чатов нужен доступ к истории."
           ).foregroundStyle(.secondary)
         }
         ForEach(
-          link.directory.chats.filter {
+          threads.filter {
             search.isEmpty || ($0.title + $0.preview).localizedCaseInsensitiveContains(search)
           }
         ) { c in
@@ -43,7 +51,7 @@ struct Inbox: View {
           }
         }
       }
-    }.navigationTitle("Чаты").searchable(text: $search, prompt: "Агент или переписка")
+    }.listStyle(.plain).navigationTitle("Чаты").searchable(text: $search, prompt: "Агент или переписка")
       .toolbar {
         if link.historyAccess {
           Menu {

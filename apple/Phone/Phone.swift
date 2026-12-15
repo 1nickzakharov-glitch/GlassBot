@@ -27,7 +27,7 @@ import UserNotifications
 }
 struct Workspace: View {
   @ObservedObject var link: LinkStore
-  @State private var page = 0
+  @State private var page = 1
   @State private var connect = false
   let pages = [
     ("agents", "Управление агентами", "person.2"), ("activity", "Активность", "waveform.path.ecg"),
@@ -36,12 +36,12 @@ struct Workspace: View {
   ]
   var body: some View {
     TabView(selection: $page) {
-      NavigationStack { Dashboard(link: link) }.tabItem {
-        Label("Агент", systemImage: "face.smiling")
-      }.tag(0)
       NavigationStack { Inbox(link: link) }.tabItem {
         Label("Чаты", systemImage: "bubble.left.and.bubble.right")
       }.tag(1)
+      NavigationStack { Dashboard(link: link) }.tabItem {
+        Label("Агент", systemImage: "face.smiling")
+      }.tag(0)
       NavigationStack {
         List {
           Section {
@@ -84,17 +84,24 @@ struct Workspace: View {
                 "Управление агентами, моделями и расписаниями доступно с ключом полного доступа.")
             }
           }
+          Section {
+            LabeledContent("Сборка iPhone", value: AppBuild.number)
+          }
         }.navigationTitle("Ещё")
       }.tabItem { Label("Ещё", systemImage: "ellipsis") }.tag(2)
     }.sheet(isPresented: $connect) { Connections(link: link) }
       #if targetEnvironment(simulator) && DEBUG
-        .onAppear { page = Int(ProcessInfo.processInfo.environment["GB_TAB"] ?? "0") ?? 0 }
+        .onAppear { page = Int(ProcessInfo.processInfo.environment["GB_TAB"] ?? "1") ?? 1 }
       #endif
   }
 }
 private enum Panel: String, Identifiable {
   case settings, audio, reminder, note, ask
   var id: String { rawValue }
+}
+private struct QuickThread: Hashable {
+  let agent: String
+  let chat: String?
 }
 private struct Dashboard: View {
   @ObservedObject var link: LinkStore
@@ -103,8 +110,17 @@ private struct Dashboard: View {
   @State private var when = Date()
   @State private var saved = 0
   @State private var submitting = false
+  @State private var opening: QuickThread?
+  @State private var afterDismiss: QuickThread?
   @FocusState var writing: Bool
   @Environment(\.accessibilityReduceMotion) var reduce
+  var destinationTitle: String {
+    if let chat = link.directory.chats.first(where: {
+      $0.id == link.thread && $0.agent == link.current?.id
+    }) { return chat.title }
+    guard let person = link.current else { return "Выберите агента" }
+    return "Основной чат · " + person.face.name
+  }
   var busy: Bool {
     link.entries.contains {
       $0.kind == "ask" && $0.agent == link.current?.id && $0.state == "running"
@@ -181,18 +197,26 @@ private struct Dashboard: View {
               systemImage: "bubble.fill"
             )
             .font(.headline).frame(maxWidth: .infinity, minHeight: 54).background(
-              Color.blue.gradient, in: Capsule()
+              GlassInk.color, in: Capsule()
             ).foregroundStyle(.white)
           }.buttonStyle(.plain).padding(.top, 28)
-          Text(
-            link.pairing == nil
-              ? "Заметки и напоминания работают без Mac"
-              : link.directory.chats.first(where: { $0.id == link.thread })?.title ?? link.face.name
-          )
-          .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(
-            .vertical, 12)
+          if let person = link.current {
+            Button {
+              opening = QuickThread(agent: person.id, chat: link.thread)
+            } label: {
+              Label("Открыть · " + destinationTitle, systemImage: "bubble.left.and.bubble.right")
+                .font(.footnote).multilineTextAlignment(.center)
+            }.buttonStyle(.plain).foregroundStyle(.secondary).padding(.vertical, 12)
+          }
         }.padding(.horizontal, 22).padding(.bottom, 10).frame(minHeight: frame.size.height)
       }.scrollBounceBehavior(.basedOnSize)
+    }
+    .navigationDestination(item: $opening) { target in
+      if let person = link.directory.profile(target.agent) {
+        ThreadScreen(
+          link: link, person: person,
+          chat: link.directory.chats.first { $0.id == target.chat && $0.agent == target.agent })
+      }
     }
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
@@ -213,7 +237,13 @@ private struct Dashboard: View {
     .animation(reduce ? nil : .smooth, value: link.entries.first?.id)
     .sensoryFeedback(.selection, trigger: panel)
     .sensoryFeedback(.success, trigger: saved)
-    .sheet(item: $panel, onDismiss: { text = "" }) { mode in
+    .sheet(item: $panel, onDismiss: {
+      text = ""
+      if let target = afterDismiss {
+        afterDismiss = nil
+        opening = target
+      }
+    }) { mode in
       switch mode {
       case .settings: Connections(link: link).presentationDetents([.medium, .large])
       case .audio:
@@ -242,6 +272,10 @@ private struct Dashboard: View {
             axis: .vertical
           )
           .lineLimit(3...12).font(.title3).focused($writing)
+          if mode == .ask {
+            Label("Диалог · " + destinationTitle, systemImage: "bubble.left.and.bubble.right")
+              .font(.footnote).foregroundStyle(.secondary)
+          }
           if mode == .reminder { DatePicker("Напомнить", selection: $when, in: Date()...) }
           if mode == .ask && !link.macOnline {
             Text("Поручение будет отправлено, когда Mac появится в сети.").foregroundStyle(
@@ -305,6 +339,9 @@ private struct Dashboard: View {
       item.session = link.thread
     }
     if link.add(item) {
+      if mode == .ask, let agent = item.agent {
+        afterDismiss = QuickThread(agent: agent, chat: item.session)
+      }
       text = ""
       saved += 1
     }
@@ -323,7 +360,7 @@ private struct Connections: View {
         Section {
           Label(link.watchState, systemImage: "applewatch")
           if let host = link.pairing?.host { Text("Mac · " + host) }
-          SecureField("Строка из терминала GlassBot", text: $code).textInputAutocapitalization(
+          SecureField("Ключ подключения с Mac", text: $code).textInputAutocapitalization(
             .never
           ).autocorrectionDisabled()
         } footer: {

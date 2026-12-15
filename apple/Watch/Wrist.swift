@@ -107,7 +107,7 @@ struct Home: View {
             }
           }
           Section("Чаты") {
-            ForEach(store.directory.chats) { c in
+            ForEach(store.directory.chats.filter { $0.inbox != true }) { c in
               if let person = store.directory.profile(c.agent) {
                 Button {
                   store.choose(person.id, chat: c.id)
@@ -177,6 +177,9 @@ struct Home: View {
             delayed("reminder")
           }
           NavigationLink("История") { History(store: store) }
+          Section {
+            Text("Сборка \(AppBuild.number)").foregroundStyle(.secondary)
+          }
         }.navigationTitle("GlassBot")
       }
     }

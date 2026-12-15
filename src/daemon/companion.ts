@@ -28,8 +28,10 @@ export function companion(body: Record<string,unknown>, allowed?: string[]) {
     if (allowed || !selected || typeof body.text !== "string") throw new HttpError(400,"Чат недоступен");
     submit({sessionId:selected.id,text:body.text});
   }
+  // Mark only the thread that opening the agent without a session would select.
+  const inboxes = new Set(team.map(a => sessions.find(s => s.kind === "chat" && s.agentId === a.id && !s.title)?.id));
   const chats = sessions.map(s=>({
-    id:s.id, agent:s.agentId, title:s.title || team.find(a=>a.id===s.agentId)?.name || "Комната",
+    id:s.id, agent:s.agentId, inbox:inboxes.has(s.id), title:s.title || team.find(a=>a.id===s.agentId)?.name || "Комната",
     preview:s.preview ?? "", updated:s.updatedAt, status:activeRunFor(s.id)?.status ?? "idle"
   }));
   const messages = selected ? threadOf(selected.id).slice(-80).map(m=>({

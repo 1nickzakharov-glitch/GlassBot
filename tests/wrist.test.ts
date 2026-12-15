@@ -75,4 +75,12 @@ test("companion scopes history and keeps a retry in the selected agent and threa
   assert.equal(companion({session}).messages.length,2);
   assert.equal(companion({session},scope).messages[0]?.text,"hello");
   assert.equal(companion({session},scope).chats[0]?.title,"Письмо");
+  const request = randomUUID();
+  const fromWatch = () => accept(root, agent, request, "ask", "quick", undefined, undefined, true);
+  await waitFor(() => fromWatch().state === "done");
+  const main = companion({agent}, scope);
+  assert.ok(main.selected && main.selected !== session);
+  assert.deepEqual(main.chats.filter(c => c.inbox).map(c => c.id), [main.selected]);
+  assert.equal(main.messages[0]?.text, "quick");
+  assert.equal(companion({session}, scope).messages[0]?.text, "hello");
 });

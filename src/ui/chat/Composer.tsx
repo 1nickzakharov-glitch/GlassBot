@@ -4,6 +4,7 @@ import type { ComponentChild } from "preact";
 import { mentionedAgent } from "../../shared/starters.ts";
 import type { Agent, Attachment, Effort, Session } from "../../shared/types.ts";
 import { Avatar, AvatarStack } from "../components/Avatar.tsx";
+import { IconButton } from "../components/primitives.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { Menu, type MenuItem } from "../components/overlay.tsx";
 import { data, effectiveModel, effectiveProvider, saveAgent, toast, ui } from "../state/store.ts";
@@ -350,6 +351,9 @@ export function Composer({ session, running, onSend, onStop }: ComposerProps) {
         <div class="composer-bar">
           {room ? <AvatarStack visuals={roomAgents.map((a) => a.visual)} size={18} /> : null}
           <ModelPicker session={session} agents={agents} text={value} />
+          {target ? <IconButton icon="sliders-horizontal" size={30} iconSize={16}
+            label={t(`Configure ${target.name}`, `Настроить агента «${target.name}»`)}
+            onClick={() => (ui.editor.value = { agentId: target.id })} /> : null}
           {running ? <button type="button" class="send-btn is-stop" aria-label={stopLabel} data-tip={stopLabel} onClick={onStop}>
             <Icon name="square" size={12} stroke={2.6} />
           </button> : null}

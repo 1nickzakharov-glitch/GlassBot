@@ -1,5 +1,14 @@
 import SwiftUI
 
+enum AppBuild {
+  static var number: String {
+    Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+  }
+}
+enum GlassInk {
+  static let color = Color(red: 17.0 / 255, green: 17.0 / 255, blue: 15.0 / 255)
+}
+
 #if !os(watchOS)
   struct AgentRow: View {
     let person: Profile
@@ -80,7 +89,7 @@ import SwiftUI
                   }
                 }.padding(.horizontal, line.mine ? 16 : 0).padding(.vertical, line.mine ? 11 : 0)
                   .background(
-                    line.mine ? Color(red: 0.15, green: 0.28, blue: 0.46) : .clear,
+                    line.mine ? GlassInk.color : .clear,
                     in: RoundedRectangle(cornerRadius: 20))
                 if !line.mine { Spacer(minLength: 0) }
               }.id(line.id)

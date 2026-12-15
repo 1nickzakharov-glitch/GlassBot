@@ -86,15 +86,25 @@ struct Capture: Codable, Identifiable {
     @Published var fullAccess = false
     @Published var historyAccess = false
     @Published var watchState = "Проверка связи…"
+    @Published private(set) var watchBuild: String?
     func watchStatus() {
       let session = WCSession.default
       guard session.activationState == .activated else { return }
+      if !session.isPaired || !session.isWatchAppInstalled || !session.isReachable {
+        watchBuild = nil
+      }
       watchState =
         !session.isPaired
         ? "Нет сопряжённых часов"
         : !session.isWatchAppInstalled
           ? "Часы в паре · GlassBot не установлен"
           : session.isReachable ? "GlassBot на связи" : "GlassBot установлен · откройте на часах"
+      if session.isPaired && session.isWatchAppInstalled {
+        if session.isReachable && watchBuild == nil {
+          session.sendMessage(["requestBuild": true], replyHandler: nil, errorHandler: nil)
+        }
+        watchState += watchBuild.map { " · сборка \($0)" } ?? " · сборка не проверена"
+      }
       #if DEBUG
         if ProcessInfo.processInfo.environment["GLASSBOT_RENDER"] == "1" {
           try? watchState.write(
@@ -109,6 +119,28 @@ struct Capture: Codable, Identifiable {
     private var nextProfile = Date.distantPast
     private var sending = Set<UUID>()
     private var retryAfter: [UUID: Date] = [:]
+  #endif
+
+  #if os(watchOS)
+    private var reportedBuild = false
+    private func reportBuild() {
+      let session = WCSession.default
+      guard session.activationState == .activated, session.isReachable else {
+        reportedBuild = false
+        return
+      }
+      guard !reportedBuild,
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+        !build.isEmpty
+      else { return }
+      reportedBuild = true
+      session.sendMessage(["watchBuild": build], replyHandler: nil) { _ in
+        Task { @MainActor in self.reportedBuild = false }
+      }
+    }
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+      Task { @MainActor in self.reportBuild() }
+    }
   #endif
 
   #if DEBUG
@@ -324,6 +356,7 @@ struct Capture: Codable, Identifiable {
     if state == .activated {
       #if os(watchOS)
         self.session(session, didReceiveApplicationContext: session.receivedApplicationContext)
+        Task { @MainActor in self.reportBuild() }
       #else
         Task { @MainActor in
           self.watchStatus()
@@ -371,6 +404,23 @@ struct Capture: Codable, Identifiable {
   }
   nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
     if let data = message["capture"] as? Data { Task { @MainActor in self.receive(data) } }
+    #if os(watchOS)
+      if message["requestBuild"] as? Bool == true {
+        Task { @MainActor in
+          self.reportedBuild = false
+          self.reportBuild()
+        }
+      }
+    #else
+      if let build = message["watchBuild"] as? String, !build.isEmpty {
+        Task { @MainActor in
+          guard session.activationState == .activated, session.isPaired,
+            session.isWatchAppInstalled, session.isReachable else { return }
+          self.watchBuild = build
+          self.watchStatus()
+        }
+      }
+    #endif
   }
   nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
     self.session(session, didReceiveMessage: userInfo)

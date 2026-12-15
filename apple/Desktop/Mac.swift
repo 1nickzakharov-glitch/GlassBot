@@ -1,8 +1,11 @@
+import CryptoKit
 import SwiftUI
 import WebKit
 
 @main struct Mac: App {
   @StateObject var client = LocalWindow()
+  @State private var pairing = false
+  @State private var copyStatus = ""
   var body: some Scene {
     Window("GlassBot", id: "glassbot") {
       ZStack {
@@ -18,7 +21,40 @@ import WebKit
           .background(.background)
         }
       }.frame(minWidth: 740, minHeight: 540).onAppear { client.start() }
+        .toolbar {
+          ToolbarItemGroup(placement: .primaryAction) {
+            Button("Поиск", systemImage: "magnifyingglass") { client.command("search") }
+              .help("Поиск в чатах (⌘F)")
+            Button("Новый чат", systemImage: "square.and.pencil") { client.command("new") }
+              .help("Новый чат (⌘N)")
+          }
+          ToolbarItemGroup(placement: .automatic) {
+            if client.local {
+              Button("Связать iPhone", systemImage: "iphone") {
+                copyStatus = ""
+                pairing.toggle()
+              }
+              .help("Подключить iPhone и Apple Watch")
+              .popover(isPresented: $pairing) {
+                VStack(alignment: .leading, spacing: 12) {
+                  Label("iPhone и Apple Watch", systemImage: "applewatch").font(.headline)
+                  Text("Подключите iPhone к той же сети Wi-Fi. В GlassBot откройте «Ещё» → «Mac и Apple Watch» и вставьте ключ.")
+                  Text("Ключ даёт доступ к чатам. После подключения записи из очереди попадут на этот Mac. Не пересылайте ключ.")
+                    .foregroundStyle(.secondary).font(.callout)
+                  Button("Скопировать ключ", systemImage: "doc.on.doc") {
+                    copyStatus = client.copyPairing() ? "Скопировано" : "Сервер ещё не готов. Повторите позже."
+                  }.buttonStyle(.borderedProminent)
+                  if !copyStatus.isEmpty { Text(copyStatus).font(.callout) }
+                }.padding(20).frame(width: 320).fixedSize(horizontal: false, vertical: true)
+                  .background(.regularMaterial)
+              }
+            }
+            Button("Настройки", systemImage: "gearshape") { client.command("settings") }
+              .help("Настройки (⌘,)")
+          }
+        }
     }.defaultSize(width: 1180, height: 780)
+      .windowToolbarStyle(.unifiedCompact)
       .commands {
         CommandGroup(replacing: .newItem) {
           Button("Новый чат") { client.command("new") }.keyboardShortcut("n")
@@ -54,11 +90,39 @@ final class LocalWindow: NSObject, ObservableObject, WKNavigationDelegate, WKUID
 {
   let web = WKWebView()
   @Published var failed = false
+  let local = ProcessInfo.processInfo.environment["GLASSBOT_WATCH_LOCAL"] == "1"
+  private var profile: URL {
+    FileManager.default.homeDirectoryForCurrentUser.appending(
+      path: local ? "Library/Application Support/GlassBot/WatchLocal" : ".glasshouse")
+  }
+  // Mirror the restricted history scope in wristServer. Never expose the key to WebKit.
+  func copyPairing() -> Bool {
+    let env = ProcessInfo.processInfo.environment
+    guard local, endpoint != nil, !failed, let host = env["GLASSBOT_WATCH_IP"],
+      let primary = env["GLASSBOT_WATCH_AGENT"], let others = env["GLASSBOT_WATCH_AGENTS"]
+    else { return false }
+    let agents = [primary] + others.components(separatedBy: ",")
+    let folder = profile.appending(path: "watch")
+    func digest(_ data: Data) -> String {
+      SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+    guard let scope = try? JSONEncoder().encode(agents),
+      let key = try? String(contentsOf: folder.appending(path: "secret-" + digest(scope).prefix(16)), encoding: .utf8),
+      key.count == 64, key.allSatisfy(\.isHexDigit),
+      let pem = try? String(contentsOf: folder.appending(path: "cert.pem"), encoding: .utf8),
+      let der = Data(base64Encoded: pem.components(separatedBy: .newlines).filter { !$0.hasPrefix("---") }.joined())
+    else { return false }
+    NSPasteboard.general.clearContents()
+    return NSPasteboard.general.setString([host, digest(der), key].joined(separator: "|"), forType: .string)
+  }
   var endpoint: URL?
   var attempt: Task<Void, Never>?
   override init() {
     super.init()
     web.appearance = NSAppearance(named: .aqua)
+    web.configuration.userContentController.addUserScript(WKUserScript(
+      source: "document.documentElement.classList.add('mac-client')", injectionTime: .atDocumentEnd,
+      forMainFrameOnly: true))
     web.navigationDelegate = self
     web.uiDelegate = self
     web.allowsMagnification = true
@@ -75,9 +139,8 @@ final class LocalWindow: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     attempt = Task {
       for _ in 0..<24 {
         guard !Task.isCancelled else { return }
-        let file = FileManager.default.homeDirectoryForCurrentUser.appending(
-          path: ".glasshouse/run.json")
-        var port = 4317
+        let file = profile.appending(path: "run.json")
+        var port = local ? 0 : 4317
         if let data = try? Data(contentsOf: file),
           let run = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
           let number = run["port"] as? Int

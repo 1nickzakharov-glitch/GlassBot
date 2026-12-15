@@ -10,6 +10,7 @@ struct Conversation: Codable, Identifiable, Equatable {
   let title, preview: String
   let updated: Double
   let status: String
+  var inbox: Bool?
   var active: Bool { status == "running" || status == "awaiting" }
   var detail: String {
     status == "awaiting"
@@ -35,7 +36,7 @@ struct Directory: Codable, Equatable {
       chats: chats.prefix(10).map {
         Conversation(
           id: $0.id, agent: $0.agent, title: String($0.title.prefix(35)),
-          preview: String($0.preview.prefix(54)), updated: $0.updated, status: $0.status)
+          preview: String($0.preview.prefix(54)), updated: $0.updated, status: $0.status, inbox: $0.inbox)
       })
   }
   static let starters = Directory(agents: [

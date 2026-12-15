@@ -7,7 +7,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     GENERATE_INFOPLIST_FILE: YES
-    CURRENT_PROJECT_VERSION: 5
+    CURRENT_PROJECT_VERSION: 9
     MARKETING_VERSION: 0.1.0
     INFOPLIST_KEY_CFBundleDisplayName: GlassBot
 targets:
