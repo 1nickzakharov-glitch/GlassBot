@@ -136,7 +136,7 @@ export function Dialog({ onClose, title, subtitle, children, footer, width = 520
         if (e.target === e.currentTarget) close();
       }}
     >
-      <div ref={panel} class={`dialog${bare ? " is-bare" : ""}${cls ? ` ${cls}` : ""}`} style={{ width }} role="dialog" aria-modal="true" tabIndex={-1} aria-label={typeof title === "string" ? title : undefined}>
+      <div ref={panel} class={`dialog${bare ? " is-bare" : ""}${cls ? ` ${cls}` : ""}`} style={{ width: width + "px" }} role="dialog" aria-modal="true" tabIndex={-1} aria-label={typeof title === "string" ? title : undefined}>
         {!bare ? (
           <header class="dialog-head">
             <div class="u-grow">
@@ -230,7 +230,7 @@ export function Menu({ items, trigger, align = "end", header }: { items: MenuIte
     left = Math.max(8, Math.min(left, window.innerWidth - w - 8));
     let top = a.bottom + 6;
     if (top + h > window.innerHeight - 8) top = Math.max(8, a.top - h - 6);
-    setPos({ left, top, minWidth: Math.max(a.width, 200), visibility: "visible" });
+    setPos({ left: left + "px", top: top + "px", minWidth: Math.max(a.width, 200) + "px", visibility: "visible" });
   }, [align]);
 
   const close = useCallback((restoreFocus: boolean): void => {

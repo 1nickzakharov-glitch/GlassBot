@@ -50,8 +50,12 @@ function emptyInfo(p: Provider): ProviderInfo {
 }
 
 /** Asks every engine for its status. Safe to call again (re-check). */
-export async function detectProviders(fresh = true): Promise<ProviderInfo[]> {
+export async function detectProviders(fresh = true, enabled?: ReadonlySet<string | undefined>): Promise<ProviderInfo[]> {
   await Promise.all(providers.map(async (p) => {
+    if (enabled && !enabled.has(p.def.id)) {
+      if (!infos.has(p.def.id)) infos.set(p.def.id, { ...emptyInfo(p), status: "unchecked" });
+      return;
+    }
     try {
       const detected = await p.detect(fresh);
       infos.set(p.def.id, { ...detected, quota: detected.quota ?? infos.get(p.def.id)?.quota });

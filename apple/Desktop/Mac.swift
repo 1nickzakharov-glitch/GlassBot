@@ -4,24 +4,43 @@ import WebKit
 
 @main struct Mac: App {
   @StateObject var client = LocalWindow()
-  @State private var pairing = false
+  @AppStorage("compactSidebar") private var compact = false
   @State private var copyStatus = ""
   var body: some Scene {
     Window("GlassBot", id: "glassbot") {
       ZStack {
-        Browser(client: client)
+        HStack(spacing: 0) {
+          if client.ready {
+            MacSidebar(client: client, compact: compact)
+            Divider()
+          }
+          Browser(client: client).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        if !client.ready && !client.failed && client.endpoint == nil { ProgressView("Открываем GlassBot…").allowsHitTesting(false) }
         if client.failed {
           ContentUnavailableView {
             Label("Нет связи с GlassBot", systemImage: "macwindow")
           } description: {
-            Text("Запустите GlassBot.command в папке apple.")
+            Text("Проверьте, что установлен Node.js 22.18 или новее, и повторите запуск.")
           } actions: {
             Button("Повторить") { client.start() }
           }
           .background(.background)
         }
-      }.frame(minWidth: 740, minHeight: 540).onAppear { client.start() }
+      }.frame(minWidth: 810, minHeight: 540).onAppear { client.start() }
+        .sheet(isPresented: $client.recordings) {
+          RecordingsView(folder: client.profile.appending(path: "watch"))
+        }
+        .preferredColorScheme(client.dark ? .dark : .light)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+          client.runtime.stop()
+        }
         .toolbar {
+          ToolbarItem(placement: .navigation) {
+            Button("Боковое меню", systemImage: "sidebar.left") {
+              withAnimation(.easeInOut(duration: 0.18)) { compact.toggle() }
+            }.help(compact ? "Показать подписи" : "Свернуть подписи")
+          }
           ToolbarItemGroup(placement: .primaryAction) {
             Button("Поиск", systemImage: "magnifyingglass") { client.command("search") }
               .help("Поиск в чатах (⌘F)")
@@ -32,29 +51,32 @@ import WebKit
             if client.local {
               Button("Связать iPhone", systemImage: "iphone") {
                 copyStatus = ""
-                pairing.toggle()
+                client.pairing.toggle()
               }
               .help("Подключить iPhone и Apple Watch")
-              .popover(isPresented: $pairing) {
+              .labelStyle(.titleAndIcon)
+              .popover(isPresented: $client.pairing) {
                 VStack(alignment: .leading, spacing: 12) {
                   Label("iPhone и Apple Watch", systemImage: "applewatch").font(.headline)
+                  if client.runtime.host == nil {
+                    Text("Подключите Mac к домашней сети Wi-Fi и перезапустите GlassBot.").foregroundStyle(.orange)
+                  }
                   Text("Подключите iPhone к той же сети Wi-Fi. В GlassBot откройте «Ещё» → «Mac и Apple Watch» и вставьте ключ.")
                   Text("Ключ даёт доступ к чатам. После подключения записи из очереди попадут на этот Mac. Не пересылайте ключ.")
                     .foregroundStyle(.secondary).font(.callout)
                   Button("Скопировать ключ", systemImage: "doc.on.doc") {
                     copyStatus = client.copyPairing() ? "Скопировано" : "Сервер ещё не готов. Повторите позже."
-                  }.buttonStyle(.borderedProminent)
+                  }.buttonStyle(.borderedProminent).disabled(client.runtime.host == nil || !client.ready)
                   if !copyStatus.isEmpty { Text(copyStatus).font(.callout) }
                 }.padding(20).frame(width: 320).fixedSize(horizontal: false, vertical: true)
-                  .background(.regularMaterial)
+                  .background(.regularMaterial).onDisappear { copyStatus = "" }
               }
             }
-            Button("Настройки", systemImage: "gearshape") { client.command("settings") }
-              .help("Настройки (⌘,)")
+
           }
         }
     }.defaultSize(width: 1180, height: 780)
-      .windowToolbarStyle(.unifiedCompact)
+      .windowToolbarStyle(.unified)
       .commands {
         CommandGroup(replacing: .newItem) {
           Button("Новый чат") { client.command("new") }.keyboardShortcut("n")
@@ -90,14 +112,22 @@ final class LocalWindow: NSObject, ObservableObject, WKNavigationDelegate, WKUID
 {
   let web = WKWebView()
   @Published var failed = false
-  let local = ProcessInfo.processInfo.environment["GLASSBOT_WATCH_LOCAL"] == "1"
-  private var profile: URL {
+  let runtime = DesktopRuntime()
+  @Published var pairing = false
+  @Published var ready = false
+  @Published var page = "chats"
+  @Published var dark = false
+  @Published var pending = 0
+  @Published var unread = 0
+  var local: Bool { runtime.installed || ProcessInfo.processInfo.environment["GLASSBOT_WATCH_LOCAL"] == "1" }
+  @Published var recordings = false
+  var profile: URL {
     FileManager.default.homeDirectoryForCurrentUser.appending(
       path: local ? "Library/Application Support/GlassBot/WatchLocal" : ".glasshouse")
   }
   // Mirror the restricted history scope in wristServer. Never expose the key to WebKit.
   func copyPairing() -> Bool {
-    let env = ProcessInfo.processInfo.environment
+    let env = runtime.environment
     guard local, endpoint != nil, !failed, let host = env["GLASSBOT_WATCH_IP"],
       let primary = env["GLASSBOT_WATCH_AGENT"], let others = env["GLASSBOT_WATCH_AGENTS"]
     else { return false }
@@ -115,11 +145,16 @@ final class LocalWindow: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     NSPasteboard.general.clearContents()
     return NSPasteboard.general.setString([host, digest(der), key].joined(separator: "|"), forType: .string)
   }
-  var endpoint: URL?
+  @Published var endpoint: URL?
   var attempt: Task<Void, Never>?
   override init() {
     super.init()
-    web.appearance = NSAppearance(named: .aqua)
+    let bridge = SidebarBridge()
+    bridge.owner = self
+    web.configuration.userContentController.add(bridge, name: "glassSidebar")
+    web.configuration.userContentController.addUserScript(WKUserScript(
+      source: "window.glassPairing = " + (local ? "true" : "false"),
+      injectionTime: .atDocumentStart, forMainFrameOnly: true))
     web.configuration.userContentController.addUserScript(WKUserScript(
       source: "document.documentElement.classList.add('mac-client')", injectionTime: .atDocumentEnd,
       forMainFrameOnly: true))
@@ -137,7 +172,9 @@ final class LocalWindow: NSObject, ObservableObject, WKNavigationDelegate, WKUID
     failed = false
     attempt?.cancel()
     attempt = Task {
-      for _ in 0..<24 {
+      do { try await runtime.start() }
+      catch { if !Task.isCancelled { failed = true }; return }
+      for _ in 0..<30 {
         guard !Task.isCancelled else { return }
         let file = profile.appending(path: "run.json")
         var port = local ? 0 : 4317
@@ -158,7 +195,7 @@ final class LocalWindow: NSObject, ObservableObject, WKNavigationDelegate, WKUID
           let (bytes, _) = try? await URLSession.shared.data(
             for: URLRequest(url: url.appending(path: "api/health"), timeoutInterval: 1)),
           let info = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
-          info["app"] as? String == "glasshouse"
+          info["app"] as? String == "glasshouse", !Task.isCancelled
         {
           endpoint = url
           web.load(URLRequest(url: url))
@@ -271,14 +308,14 @@ final class LocalWindow: NSObject, ObservableObject, WKNavigationDelegate, WKUID
             caption: ["", "Агент работает…", "Ближайшее · 14:00"][i], busy: i == 1,
             choose: {}, talk: {}, record: {}, more: {}, details: {}, count: i == 1 ? 2 : 0,
             reminder: i == 2)
-        }.padding(.horizontal, 5).padding(.bottom, 4).frame(width: 162, height: 197).background(
+        }.padding(.horizontal, 5).frame(width: 162, height: 197).background(
           .black, in: RoundedRectangle(cornerRadius: 36)
         ).overlay(RoundedRectangle(cornerRadius: 36).stroke(.white.opacity(0.18), lineWidth: 2))
       }
     }.padding(26).background(Color(white: 0.085)).environment(\.colorScheme, .dark)
     let renderer = ImageRenderer(content: watch)
     renderer.scale = 3
-    if let cg = renderer.cgImage { save(NSBitmapImageRep(cgImage: cg), "Watch-8") }
+    if let cg = renderer.cgImage { save(NSBitmapImageRep(cgImage: cg), "Watch-10") }
     NSApp.terminate(nil)
   }
 #endif

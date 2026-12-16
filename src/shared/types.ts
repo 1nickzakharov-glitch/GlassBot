@@ -268,6 +268,7 @@ export type ProviderStatus =
   | "not-installed"
   | "not-configured"
   | "error"
+  | "unchecked"
   | "checking"
   /** the vendor refused this client (policy / tier) */
   | "blocked";

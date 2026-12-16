@@ -167,7 +167,7 @@ export function Onboarding() {
                         </button>
                       ))}
                     </div>
-                    <div class="editor-label" style={{ marginTop: 14 }}>{t("Color", "Цвет")}</div>
+                    <div class="editor-label" style={{ marginTop: "14px" }}>{t("Color", "Цвет")}</div>
                     <div class="swatches" role="radiogroup" aria-label={t("Color", "Цвет")}>
                       {AGENT_PALETTE.map((color) => (
                         <button key={color} type="button" role="radio" aria-checked={visual.color === color} aria-label={color} class={`swatch${visual.color === color ? " is-on" : ""}`} style={{ background: color }} onClick={() => setVisual({ ...visual, color })} />

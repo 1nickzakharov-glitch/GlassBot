@@ -146,12 +146,20 @@ async function main(): Promise<void> {
   loadSkills();
   loadLedger();
 
-  const providers: Provider[] = watchLab
+  const desktop = watchLab && process.argv.includes("--desktop");
+  const providers: Provider[] = watchLab && !desktop
     ? createCompatProviders().filter(p => p.def.id === "ollama")
     : flags.mock
     ? [new MockProvider()]
     : [...createCompatProviders(), new ClaudeCodeProvider(), new CodexProvider(), new GeminiCliProvider()];
   registerProviders(providers);
+  // Do not invoke unrelated subscription CLIs or cloud endpoints on Mac startup.
+  const enabled = new Set(["ollama", config.settings.defaultProviderId]);
+  for (const a of listAgents()) {
+    if (a.providerId) enabled.add(a.providerId);
+    if (a.helper?.providerId) enabled.add(a.helper.providerId);
+    if (a.fallback?.providerId) enabled.add(a.fallback.providerId);
+  }
 
   const ui = await buildUi({ dev: flags.dev, onChange: flags.dev ? () => emit({ type: "ui.reload" }) : undefined });
   let port = await freePort(preferred);
@@ -166,7 +174,7 @@ async function main(): Promise<void> {
   console.log(`\n  GlassBot · ${APP_VERSION}\n  ${server.url}\n  данные: ${paths.root()}\n  режим: ${flags.dev ? "dev" : "production"}${flags.mock ? " + тестовая модель" : ""}\n`);
 
   // Detection talks to CLIs and the network: never block the first paint on it.
-  detectProviders(true).catch((err) => console.error("[providers] detection failed", err));
+  detectProviders(true, desktop ? enabled : undefined).catch((err) => console.error("[providers] detection failed", err));
   const scheduler = startScheduler();
   const printPairing = !(watchLab && process.env.GLASSBOT_NATIVE_PAIRING === "1");
   const wrist = process.env.GLASSBOT_WATCH_IP ? wristServer(process.env.GLASSBOT_WATCH_IP, process.env.GLASSBOT_WATCH_AGENT, 4319, printPairing, process.env.GLASSBOT_WATCH_AGENTS, !watchLab && process.env.GLASSBOT_PHONE_UI === "1") : undefined;

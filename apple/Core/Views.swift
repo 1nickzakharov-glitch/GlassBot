@@ -178,24 +178,24 @@ struct WristPanel: View {
           .contentShape(Rectangle())
         }
       }
-      HStack(spacing: 6) {
-        key("waveform", "Диктофон", .yellow, record)
-        key("mic.fill", "Диктовать", .white, talk)
+      HStack(spacing: 4) {
+        key("record.circle", "Сохранить аудиозапись без расшифровки", .yellow, record)
+        key("mic.fill", "Продиктовать текст агенту", .white, talk)
         key("ellipsis", "Меню", .white, more)
-      }.padding(.bottom, 1)
-    }.buttonStyle(.plain)
+      }.frame(maxWidth: .infinity, alignment: .bottom)
+    }.frame(maxHeight: .infinity, alignment: .bottom).buttonStyle(.plain)
   }
   func key(_ icon: String, _ label: String, _ color: Color, _ action: @escaping () -> Void)
     -> some View
   {
     Button(action: action) {
-      Image(systemName: icon).font(.system(size: icon == "mic.fill" ? 15 : 13, weight: .semibold))
+      Image(systemName: icon).font(.system(size: icon == "mic.fill" ? 18 : 16, weight: .semibold))
         .foregroundStyle(color)
-        .frame(width: icon == "mic.fill" ? 39 : 31, height: icon == "mic.fill" ? 32 : 28)
+        .frame(width: icon == "mic.fill" ? 50 : 39, height: 39)
         .background(
           icon == "mic.fill" ? Color.blue : .white.opacity(0.13), in: Capsule()
         )
-        .frame(width: 40, height: 36).contentShape(Rectangle())
+        .contentShape(Capsule())
     }.accessibilityLabel(label)
   }
 }

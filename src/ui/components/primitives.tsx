@@ -77,7 +77,7 @@ export function IconButton({ icon, label, size = 30, iconSize = 16, active, dang
       ref={ref}
       type="button"
       class={`icon-btn${active ? " is-active" : ""}${danger ? " is-danger" : ""}${children ? " has-text" : ""}${cls ? ` ${cls}` : ""}`}
-      style={{ width: children ? undefined : size, height: size, ...style }}
+      style={{ width: children ? undefined : size + "px", height: size + "px", ...style }}
       aria-label={label}
       aria-pressed={active}
       data-tip={label}
@@ -288,5 +288,5 @@ export function Select({ value, options, onChange, disabled, label }: { value: s
 /* ── misc ── */
 
 export function Spinner({ size = 14 }: { size?: number }) {
-  return <span class="spinner" style={{ width: size, height: size }} aria-hidden="true" />;
+  return <span class="spinner" style={{ width: size + "px", height: size + "px" }} aria-hidden="true" />;
 }

@@ -76,6 +76,7 @@ export function providerName(p: ProviderInfo): string {
 export function statusText(p: ProviderInfo): { text: string; tone: "ok" | "warn" | "off" | "danger" } {
   const s: ProviderStatus = p.status;
   if (s === "ok") return { text: t("Connected", "Подключено"), tone: "ok" };
+  if (s === "unchecked") return { text: t("Not checked", "Не проверено"), tone: "off" };
   if (s === "checking") return { text: t("Checking…", "Проверяем…"), tone: "off" };
   if (s === "needs-auth") return { text: t("Needs a key", "Нужен ключ"), tone: "warn" };
   if (s === "not-configured") return { text: t("Not set up", "Не настроено"), tone: "warn" };

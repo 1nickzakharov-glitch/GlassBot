@@ -1,20 +1,25 @@
 import AVFoundation
 import SwiftUI
 import WatchConnectivity
+#if os(iOS)
+  import Speech
+  import UIKit
+#endif
 
 struct Capture: Codable, Identifiable {
   var id = UUID()
   var date = Date()
-  let kind: String
-  let text: String
+  var kind: String
+  var text: String
   var agent: String?
   var session: String?
   var state = "waiting"
   var due: Date?
   var onPhone: Bool?
+  var dictationRevision: Int?
   var statusText: String {
     if kind == "reminder", let due { return due.formatted(date: .abbreviated, time: .shortened) }
-    if kind != "ask" && pending { return "Сохранено на устройстве" }
+    if kind != "ask" && kind != "dictation" && pending { return "Сохранено на устройстве" }
     return result
   }
   var result = "В очереди"
@@ -119,6 +124,143 @@ struct Capture: Codable, Identifiable {
     private var nextProfile = Date.distantPast
     private var sending = Set<UUID>()
     private var retryAfter: [UUID: Date] = [:]
+    private var dictations: [UUID: (UUID, SFSpeechRecognitionTask)] = [:]
+    @Published private(set) var transcripts: [String: String] = UserDefaults.standard.dictionary(forKey: "audioTranscripts") as? [String: String] ?? [:]
+    @Published private(set) var transcriptionStatus: [UUID: String] = [:]
+    @Published private(set) var dictationAvailability = "Русское распознавание не проверено"
+    private var transcriptions: [UUID: (UUID, SFSpeechRecognitionTask)] = [:]
+
+    func checkDictationAvailability() {
+      guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
+        dictationAvailability = "Нет разрешения на распознавание речи"
+        return
+      }
+      guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ru-RU")),
+        recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
+        dictationAvailability = "Русское распознавание на устройстве недоступно"
+        return
+      }
+      dictationAvailability = "Русское распознавание на устройстве доступно"
+    }
+
+    func enableDictation() {
+      SFSpeechRecognizer.requestAuthorization { status in
+        Task { @MainActor in
+          self.checkDictationAvailability()
+          self.problem = status == .authorized
+            ? self.dictationAvailability
+            : "Доступ к распознаванию речи не разрешён. Проверьте настройки iPhone."
+        }
+      }
+    }
+
+    func recognizeDictation(_ id: UUID) {
+      guard dictations[id] == nil, var item = entries.first(where: { $0.id == id }),
+        item.kind == "dictation" else { return }
+      func fail(_ message: String) {
+        item.dictationRevision = (item.dictationRevision ?? 0) + 1
+        item.state = "error"
+        item.result = message
+        save(item)
+        transmit(item)
+      }
+      guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
+        fail("Включите диктовку RU на iPhone и повторите в истории")
+        return
+      }
+      guard FileManager.default.fileExists(atPath: item.file.path) else {
+        fail("Аудио недоступно на iPhone")
+        return
+      }
+      guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ru-RU")),
+        recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
+        fail("Русское распознавание на устройстве недоступно. Повторите позже")
+        return
+      }
+      item.state = "waiting"
+      item.dictationRevision = (item.dictationRevision ?? 0) + 1
+      item.result = "Распознавание на iPhone"
+      save(item)
+      transmit(item)
+      let request = SFSpeechURLRecognitionRequest(url: item.file)
+      request.requiresOnDeviceRecognition = true
+      request.shouldReportPartialResults = false
+      let token = UUID()
+      let task = recognizer.recognitionTask(with: request) { result, error in
+        let final = result?.isFinal == true ? result?.bestTranscription.formattedString : nil
+        guard final != nil || error != nil else { return }
+        Task { @MainActor in self.finishDictation(id, token: token, text: final) }
+      }
+      dictations[id] = (token, task)
+      Task { @MainActor in
+        try? await Task.sleep(for: .seconds(90))
+        self.finishDictation(id, token: token, text: nil, timeout: true)
+      }
+    }
+
+    private func finishDictation(_ id: UUID, token: UUID, text: String?, timeout: Bool = false) {
+      guard let active = dictations[id], active.0 == token,
+        var item = entries.first(where: { $0.id == id }), item.kind == "dictation" else { return }
+      dictations[id] = nil
+      active.1.cancel()
+      let words = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      item.dictationRevision = (item.dictationRevision ?? 0) + 1
+      if words.isEmpty {
+        item.state = "error"
+        item.result = timeout ? "Время распознавания истекло. Повторите на iPhone" : "Не удалось распознать речь. Повторите на iPhone"
+      } else {
+        item.kind = "ask"
+        item.text = words
+        item.state = "waiting"
+        item.result = "Распознано на iPhone · в очереди"
+      }
+      save(item)
+      transmit(item)
+      if item.kind == "ask" { sync() }
+    }
+
+    func transcribeAudio(_ id: UUID) {
+      guard transcriptions[id] == nil, let item = entries.first(where: { $0.id == id }), item.kind == "audio" else { return }
+      guard SFSpeechRecognizer.authorizationStatus() == .authorized else {
+        transcriptionStatus[id] = "Включите диктовку RU в разделе «Ещё»"
+        return
+      }
+      guard FileManager.default.fileExists(atPath: item.file.path),
+        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ru-RU")),
+        recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
+        transcriptionStatus[id] = "Аудио или русское распознавание на устройстве недоступно"
+        return
+      }
+      transcriptionStatus[id] = "Расшифровка на iPhone…"
+      let request = SFSpeechURLRecognitionRequest(url: item.file)
+      request.requiresOnDeviceRecognition = true
+      request.shouldReportPartialResults = false
+      let token = UUID()
+      let task = recognizer.recognitionTask(with: request) { result, error in
+        let final = result?.isFinal == true ? result?.bestTranscription.formattedString : nil
+        guard final != nil || error != nil else { return }
+        Task { @MainActor in self.finishAudioTranscription(id, token: token, text: final) }
+      }
+      transcriptions[id] = (token, task)
+      Task { @MainActor in
+        try? await Task.sleep(for: .seconds(180))
+        self.finishAudioTranscription(id, token: token, text: nil)
+      }
+    }
+
+    private func finishAudioTranscription(_ id: UUID, token: UUID, text: String?) {
+      guard let active = transcriptions[id], active.0 == token else { return }
+      transcriptions[id] = nil
+      active.1.cancel()
+      let words = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      guard !words.isEmpty else {
+        transcriptionStatus[id] = "Не удалось расшифровать запись. Длинные записи могут не поддерживаться; попробуйте снова."
+        return
+      }
+      transcripts[id.uuidString] = words
+      UserDefaults.standard.set(transcripts, forKey: "audioTranscripts")
+      transcriptionStatus[id] = "Расшифровано на iPhone"
+    }
   #endif
 
   #if os(watchOS)
@@ -172,6 +314,14 @@ struct Capture: Codable, Identifiable {
         thread = UserDefaults.standard.string(forKey: "wristThread")
       }
     #endif
+    #if os(iOS)
+      for var item in entries where item.kind == "dictation" && item.state != "error" {
+        item.state = "error"
+        item.result = "Распознавание прервано · повторите на iPhone"
+        item.dictationRevision = (item.dictationRevision ?? 0) + 1
+        save(item)
+      }
+    #endif
     if WCSession.isSupported() {
       WCSession.default.delegate = self
       WCSession.default.activate()
@@ -195,7 +345,9 @@ struct Capture: Codable, Identifiable {
     }
     var next = entries
     if let index = next.firstIndex(where: { $0.id == item.id }) {
-      guard next[index].pending else { return }
+      if let current = next[index].dictationRevision, (item.dictationRevision ?? 0) < current { return }
+      if next[index].kind == "ask" && item.kind == "dictation" { return }
+      guard next[index].pending || next[index].kind == "dictation" else { return }
       next[index] = item
     } else {
       next.insert(item, at: next.firstIndex(where: { $0.date < item.date }) ?? next.endIndex)
@@ -243,7 +395,7 @@ struct Capture: Codable, Identifiable {
       local.result = pairing == nil ? "На iPhone · подключите Mac" : "На iPhone"
       save(local)
       if entries.contains(where: { $0.id == local.id }) { transmit(local) }
-      sync()
+      if local.kind == "dictation" { recognizeDictation(local.id) } else { sync() }
     #else
       if item.kind != "audio" || FileManager.default.fileExists(atPath: item.file.path) {
         save(item)
@@ -283,7 +435,7 @@ struct Capture: Codable, Identifiable {
           }
         }
       }
-      for item in entries.reversed() where item.pending && !sending.contains(item.id) {
+      for item in entries.reversed() where item.pending && item.kind != "dictation" && !sending.contains(item.id) {
         guard sending.count < 3 else { break }
         if let time = retryAfter[item.id], time > Date() { continue }
         sending.insert(item.id)
@@ -318,7 +470,7 @@ struct Capture: Codable, Identifiable {
       guard WCSession.default.activationState == .activated else { return }
       for item in entries.reversed()
       where item.pending && (item.kind == "ask" || item.onPhone != true) {
-        if item.kind == "audio" && item.onPhone != true {
+        if (item.kind == "audio" || item.kind == "dictation") && item.onPhone != true {
           let session = WCSession.default
           guard !session.outstandingFileTransfers.contains(where: { $0.file.fileURL == item.file }),
             let data = try? JSONEncoder().encode(item)
@@ -361,6 +513,9 @@ struct Capture: Codable, Identifiable {
         Task { @MainActor in
           self.watchStatus()
           self.updateFace(self.face)
+          for item in self.entries where item.kind == "dictation" && item.state == "error" {
+            self.transmit(item)
+          }
         }
       #endif
       Task { @MainActor in self.sync() }
@@ -436,7 +591,7 @@ struct Capture: Codable, Identifiable {
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
     nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
       guard let data = file.metadata?["capture"] as? Data,
-        let item = try? JSONDecoder().decode(Capture.self, from: data), item.kind == "audio"
+        let item = try? JSONDecoder().decode(Capture.self, from: data), item.kind == "audio" || item.kind == "dictation"
       else { return }
       do {
         if !FileManager.default.fileExists(atPath: item.file.path) {
@@ -462,9 +617,26 @@ struct History: View {
             VStack(alignment: .leading, spacing: 12) {
               Text(item.date.formatted()).font(.caption).foregroundStyle(.secondary)
               Text(item.text)
-              if item.kind == "audio" {
+              if (item.kind == "audio" || item.kind == "dictation" || item.kind == "ask") && FileManager.default.fileExists(atPath: item.file.path) {
                 Button("Слушать", systemImage: "play.fill") { store.play(item) }
               }
+              #if os(iOS)
+                if item.kind == "dictation" {
+                  Button("Повторить распознавание") { store.recognizeDictation(item.id) }
+                }
+                if item.kind == "audio" && FileManager.default.fileExists(atPath: item.file.path) {
+                  Button("Расшифровать") { store.transcribeAudio(item.id) }
+                  Text("Длинные записи до 5 минут могут не поддерживаться распознаванием на устройстве.")
+                    .font(.caption).foregroundStyle(.secondary)
+                  if let status = store.transcriptionStatus[item.id] {
+                    Text(status).font(.caption).foregroundStyle(.secondary)
+                  }
+                  if let text = store.transcripts[item.id.uuidString] {
+                    Text(text).textSelection(.enabled)
+                    Button("Скопировать текст") { UIPasteboard.general.string = text }
+                  }
+                }
+              #endif
               Divider()
               Text(item.statusText).foregroundStyle(item.state == "error" ? .orange : .mint)
               if item.pending && item.kind == "ask" {

@@ -220,6 +220,34 @@
   .default-model-fields, .custom-grid { grid-template-columns: 1fr; }
 }
 
+.connections-view { container-type: inline-size; min-width: 0; }
+.connections-view .section-head { padding-inline: 22px; }
+.connections-view .section-head h2 { min-width: 0; }
+.connections-view .used-by { align-items: center; font-size: var(--text-12); color: var(--ink-3); white-space: nowrap; }
+.connections-view .connection-hint { padding: 8px 14px 4px; font-size: var(--text-13); line-height: 1.45; color: var(--ink-3); }
+.connections-view .connection-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.connections-view .editor-label { margin-bottom: 0; }
+.connections-view .select select {
+  border: 1px solid var(--hair-strong); outline: none; box-shadow: none;
+}
+.connections-view .select select:focus { box-shadow: 0 0 0 1.5px var(--ink); border-color: var(--ink); }
+.connections-view .tiles { padding: 6px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 282px), 1fr)); }
+.connections-view .tile, .connections-view .custom-form, .connections-view .default-model { min-width: 0; }
+.connections-view .tile-foot, .connections-view .prov-main, .connections-view .prov-inline, .connections-view .key-form { flex-wrap: wrap; }
+.connections-view .tile-foot .u-caption { min-width: 0; }
+.connections-view .prov-inline .field-input { flex: 1 1 190px; min-width: 0; }
+.connections-view .test { max-width: 100%; flex-wrap: wrap; }
+.connections-view .custom-grid .editor-field { min-width: 0; gap: 6px; }
+.connections-view .custom-grid, .connections-view .default-model-fields { align-items: start; }
+@container (max-width: 560px) {
+  .connections-view .section-head { padding-inline: 14px; }
+  .connections-view .default-model-fields, .connections-view .custom-grid { grid-template-columns: minmax(0, 1fr); }
+  .connections-view .prov-inline, .connections-view .prov-note, .connections-view .quota { margin-left: 0; }
+  .connections-view .prov-text { flex-basis: calc(100% - 56px); }
+  .connections-view .key-input { flex-basis: 100%; }
+  .connections-view .tile-head { flex-wrap: wrap; }
+}
+
 /* ── settings ── */
 .settings { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: var(--s4); align-items: start; }
 .settings-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: var(--r-14); background: var(--surface); box-shadow: 0 0 0 1px var(--hair), var(--shadow-sm); }
@@ -262,3 +290,16 @@
 .editor-models > .model-field { margin-top: 9px; }
 
 .routine-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.device-link {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;
+  padding: 18px 20px; border-radius: 16px; background: var(--surface);
+  box-shadow: 0 0 0 1px var(--hair), var(--shadow-sm);
+}
+.device-link > div { flex: 1 1 320px; }
+.device-link .row-sub { margin-top: 4px; }
+.mac-client .app { --rail-w: 0px; }
+.mac-client .composer-input:focus { outline: none; box-shadow: none; }
+.mac-client .composer:focus-within {
+  box-shadow: 0 0 0 1px var(--hair-strong), 0 3px 16px #14293810;
+}

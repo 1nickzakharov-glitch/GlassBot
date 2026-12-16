@@ -1,3 +1,4 @@
+import { mac } from "./lib/mac.ts";
 import { isPhone } from "./lib/phone.ts";
 // Application root: boot states, the first-run wizard, then the shell (rail, sidebar, chat or a page).
 import { useEffect } from "preact/hooks";
@@ -70,10 +71,16 @@ function Rail() {
 function Shell() {
   const view = ui.view.value;
   const drawer = ui.sidebarOpen.value;
+  const dark = isDark();
+  const pending = data.pendingApprovals.value.length;
+  const unread = data.sessions.value.reduce((n, s) => n + s.unread, 0);
+  useEffect(() => {
+    mac?.postMessage({ view, dark, pending, unread });
+  }, [view, dark, pending, unread]);
   const chats = view === "chats";
   return (
     <div class={`app${isPhone ? " phone-page" : ""}${drawer ? " is-sidebar-open" : ""}`}>
-      {!isPhone && <Rail />}
+      {!isPhone && !mac && <Rail />}
       {drawer ? (
         <button type="button" class="sidebar-scrim" aria-label={t("Close sidebar", "Закрыть список чатов")} onClick={() => (ui.sidebarOpen.value = false)} />
       ) : null}

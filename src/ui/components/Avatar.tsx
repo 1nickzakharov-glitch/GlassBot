@@ -118,9 +118,9 @@ export function AvatarStack({ visuals, size = 28, class: cls }: { visuals: Agent
   const overlap = Math.round(size * 0.34);
   const width = size + Math.max(0, shown.length - 1) * (size - overlap);
   return (
-    <span class={`avatar-stack${cls ? ` ${cls}` : ""}`} style={{ width, height: size }}>
+    <span class={`avatar-stack${cls ? ` ${cls}` : ""}`} style={{ width: width + "px", height: size + "px" }}>
       {shown.map((v, i) => (
-        <span key={`${v.shape}-${v.color}-${i}`} class="avatar-stack-item" style={{ left: i * (size - overlap), zIndex: shown.length - i }}>
+        <span key={`${v.shape}-${v.color}-${i}`} class="avatar-stack-item" style={{ left: i * (size - overlap) + "px", zIndex: shown.length - i }}>
           <Avatar visual={v} size={size} ring={i > 0} />
         </span>
       ))}

@@ -85,9 +85,11 @@ struct Workspace: View {
             }
           }
           Section {
+            Button("Включить диктовку RU") { link.enableDictation() }
+            Text(link.dictationAvailability).font(.caption).foregroundStyle(.secondary)
             LabeledContent("Сборка iPhone", value: AppBuild.number)
           }
-        }.navigationTitle("Ещё")
+        }.navigationTitle("Ещё").onAppear { link.checkDictationAvailability() }
       }.tabItem { Label("Ещё", systemImage: "ellipsis") }.tag(2)
     }.sheet(isPresented: $connect) { Connections(link: link) }
       #if targetEnvironment(simulator) && DEBUG

@@ -31,6 +31,7 @@ struct Home: View {
   @ObservedObject var store: LinkStore
   @State private var draft: Capture?
   @State private var recording = false
+  @State private var dictating = false
   @State private var menu = false
   @State private var choosing = false
   @State private var history = false
@@ -46,24 +47,38 @@ struct Home: View {
           focused = nil
         } label: {
           Text(
-            latest.kind != "ask" ? "СОХРАНЕНО  ×" : latest.pending ? "В РАБОТЕ  ×" : "ЗАКРЫТЬ  ×"
+            latest.kind != "ask" && latest.kind != "dictation"
+              ? "СОХРАНЕНО  ×" : latest.pending ? "В РАБОТЕ  ×" : "ЗАКРЫТЬ  ×"
           )
           .font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(1.2)
           .foregroundStyle(.mint).padding(.horizontal, 9).padding(.vertical, 3)
           .background(.mint.opacity(0.18), in: Capsule())
         }.buttonStyle(.plain)
         ScrollView {
-          Text(latest.kind == "ask" ? latest.result : latest.text).font(.callout)
-            .multilineTextAlignment(.center)
-          if latest.kind == "reminder" {
-            Text(latest.statusText).font(.caption2).foregroundStyle(.mint)
+          if latest.kind == "audio" {
+            VStack(spacing: 8) {
+              Image(systemName: "waveform").font(.title2).foregroundStyle(.yellow)
+              Text(latest.state == "done" ? "Передано на Mac" : latest.onPhone == true
+                ? "На iPhone" : "Сохранено на часах")
+                .font(.callout.weight(.semibold))
+              Button("Слушать", systemImage: "play.fill") { store.play(latest) }
+                .disabled(!FileManager.default.fileExists(atPath: latest.file.path))
+              Text("На iPhone: Ещё → История записей → Расшифровать")
+                .font(.caption2).foregroundStyle(.secondary)
+            }.multilineTextAlignment(.center)
+          } else {
+            Text(latest.kind == "ask" || latest.kind == "dictation" ? latest.result : latest.text).font(.callout)
+              .multilineTextAlignment(.center)
+            if latest.kind == "reminder" {
+              Text(latest.statusText).font(.caption2).foregroundStyle(.mint)
+            }
+            Buddy(face: store.face, busy: (latest.kind == "ask" || latest.kind == "dictation") && latest.pending).frame(height: 88)
           }
-          Buddy(face: store.face, busy: latest.kind == "ask" && latest.pending).frame(height: 88)
         }
       } else {
         if let person = store.current {
           let pending = store.entries.filter {
-            $0.pending && $0.kind == "ask" && $0.agent == person.id
+            $0.pending && ($0.kind == "ask" || $0.kind == "dictation") && $0.agent == person.id
           }
           let next = store.entries.compactMap(\.due).filter { $0 > Date() }.min()
           let selected = store.directory.chats.first { $0.id == store.thread }
@@ -72,7 +87,7 @@ struct Home: View {
             caption: pending.first?.result ?? selected?.title ?? next.map {
               "Ближайшее · " + $0.formatted(date: .omitted, time: .shortened)
             } ?? "", busy: !pending.isEmpty, choose: { choosing = true },
-            talk: { dictate("ask") }, record: { recording = true }, more: { menu = true },
+            talk: { dictating = true }, record: { recording = true }, more: { menu = true },
             details: {
               if let first = pending.first {
                 focused = first.id
@@ -81,11 +96,11 @@ struct Home: View {
               } else if let next {
                 focused = store.entries.first { $0.due == next }?.id
               } else {
-                dictate("ask")
+                dictating = true
               }
             }, count: pending.count, reminder: pending.isEmpty && selected == nil && next != nil
           )
-          .ignoresSafeArea(.container, edges: .top)
+          .ignoresSafeArea(.container, edges: .vertical)
           .animation(reduce ? nil : .smooth(duration: 0.25), value: person.id)
         }
       }
@@ -146,7 +161,7 @@ struct Home: View {
       }
     )
     .onOpenURL { url in
-      guard url.scheme == "glassbot", !recording, draft == nil else { return }
+      guard url.scheme == "glassbot", !recording, !dictating, draft == nil else { return }
       focused = nil
       menu = false
       history = false
@@ -158,7 +173,8 @@ struct Home: View {
       do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
       route = nil
       switch action {
-      case "ask", "note": dictate(action)
+      case "ask": dictating = true
+      case "note": dictate(action)
       case "history": history = true
       case "audio": recording = true
       default: break
@@ -168,6 +184,10 @@ struct Home: View {
     .sheet(isPresented: $menu) {
       NavigationStack {
         List {
+          Button("Ввести текст", systemImage: "text.cursor") {
+            menu = false
+            delayed("ask")
+          }
           Button("Заметка", systemImage: "note.text") {
             menu = false
             delayed("note")
@@ -177,13 +197,29 @@ struct Home: View {
             delayed("reminder")
           }
           NavigationLink("История") { History(store: store) }
+          NavigationLink("Как говорить") {
+            ScrollView {
+              VStack(alignment: .leading, spacing: 8) {
+                Label("Диктовка", systemImage: "mic.fill").foregroundStyle(.blue)
+                Text("На iPhone откройте GlassBot → Ещё → Включить диктовку RU. На часах нажмите на агента или микрофон, говорите и нажмите «Отправить». Клавиатура не нужна.")
+                Text("Для системного ввода и команд заметок и напоминаний откройте … → Ввести текст.")
+                Label("Диктофон", systemImage: "record.circle").foregroundStyle(.yellow)
+                Text("Сохраняет звук до 5 минут без расшифровки. Слушайте в «Истории». Запись передаётся на iPhone и подключённый Mac.")
+              }.font(.footnote)
+            }
+          }
           Section {
             Text("Сборка \(AppBuild.number)").foregroundStyle(.secondary)
           }
         }.navigationTitle("GlassBot")
       }
     }
-    .sheet(isPresented: $recording) { Recorder(store: store) }
+    .sheet(isPresented: $recording) {
+      Recorder(store: store) { id in focused = id }
+    }
+    .sheet(isPresented: $dictating) {
+      Recorder(store: store, dictation: true) { id in focused = id }
+    }
     .sheet(item: $draft) { item in
       ScrollView {
         if item.kind == "ask" {

@@ -1,10 +1,10 @@
 // Connections: the default model, subscriptions, API keys, local models and custom endpoints.
 // Keys are typed here once and go straight to the system keychain — the daemon never sends them back.
+import { canPair, mac } from "../lib/mac.ts";
 import { h } from "preact";
 import type { LooseInputHTMLAttributes } from "preact";
 import { useState } from "preact/hooks";
 import type { Agent, ProviderInfo } from "../../shared/types.ts";
-import { AvatarStack } from "../components/Avatar.tsx";
 import { Icon } from "../components/Icon.tsx";
 import { Button, IconButton, Select, TextField, type SegmentOption } from "../components/primitives.tsx";
 import { Page, Section } from "./Page.tsx";
@@ -25,7 +25,7 @@ const usersOf = (id: string): Agent[] => data.agents.value.filter((a) => a.provi
 function Monogram({ p, size = 36 }: { p: ProviderInfo; size?: number }) {
   const copy = providerCopy(p.id);
   return (
-    <span class="monogram" style={{ width: size, height: size, borderRadius: size > 30 ? 11 : 9 }} aria-hidden="true">
+    <span class="monogram" style={{ width: `${size}px`, height: `${size}px`, borderRadius: size > 30 ? "11px" : "9px" }} aria-hidden="true">
       {copy.icon ? <Icon name={copy.icon} size={Math.round(size * 0.5)} /> : copy.monogram}
     </span>
   );
@@ -45,11 +45,11 @@ function Status({ p }: { p: ProviderInfo }) {
 function UsedBy({ agents }: { agents: Agent[] }) {
   if (!agents.length) return null;
   const names = agents.map((u) => u.name).join(", ");
-  const label = t(`Used by ${names}`, `Используют: ${names}`);
+  const count = agents.length;
+  const noun = count % 100 >= 11 && count % 100 <= 14 ? "агентов" : count % 10 === 1 ? "агент" : count % 10 >= 2 && count % 10 <= 4 ? "агента" : "агентов";
+  const label = t(`${count} ${count === 1 ? "agent" : "agents"}`, `${count} ${noun}`);
   return (
-    <span class="used-by tip" data-tip={label} aria-label={label}>
-      <AvatarStack visuals={agents.map((u) => u.visual)} size={20} />
-    </span>
+    <span class="used-by" title={names} aria-label={`${label}: ${names}`}>{label}</span>
   );
 }
 
@@ -141,12 +141,18 @@ function DefaultModel() {
       <div class="default-model">
         <p class="row-sub">{t("Agents without their own choice answer through it. Any agent can override it in its settings.", "Агенты без своего выбора отвечают через неё. Любой агент может заменить её в своих настройках.")}</p>
         <div class="default-model-fields">
-          <Select value={settings?.defaultProviderId ?? ""} options={providerOptions} onChange={(id) => void saveSettings(id ? { defaultProviderId: id, defaultModel: "" } : { defaultProviderId: "" })} />
-          {models.length ? (
-            <Select value={settings?.defaultModel ?? ""} options={modelOptions} onChange={(model) => void saveSettings({ defaultModel: model })} />
-          ) : (
-            <TextField value={settings?.defaultModel ?? ""} placeholder={t("Model id, for example claude-sonnet-4-5", "Id модели, например claude-sonnet-4-5")} onInput={(model) => void saveSettings({ defaultModel: model })} />
-          )}
+          <label class="connection-field">
+            <span class="editor-label">{t("Connection", "Подключение")}</span>
+            <Select label={t("Connection", "Подключение")} value={settings?.defaultProviderId ?? ""} options={providerOptions} onChange={(id) => void saveSettings(id ? { defaultProviderId: id, defaultModel: "" } : { defaultProviderId: "" })} />
+          </label>
+          <label class="connection-field">
+            <span class="editor-label">{t("Model", "Модель")}</span>
+            {models.length ? (
+              <Select label={t("Model", "Модель")} value={settings?.defaultModel ?? ""} options={modelOptions} onChange={(model) => void saveSettings({ defaultModel: model })} />
+            ) : (
+              <TextField value={settings?.defaultModel ?? ""} placeholder={t("Model id, for example claude-sonnet-4-5", "Id модели, например claude-sonnet-4-5")} onInput={(model) => void saveSettings({ defaultModel: model })} />
+            )}
+          </label>
         </div>
       </div>
     </Section>
@@ -226,9 +232,11 @@ function KeyTile({ p }: { p: ProviderInfo }) {
       ) : (
         <div class="tile-foot">
           <UsedBy agents={usersOf(p.id)} />
-          <span class="u-caption u-truncate">{hasKey ? t("Saved in the Keychain", "В Связке ключей") : t("No key yet", "Ключа нет")}</span>
+          <span class="u-caption u-truncate">{p.status === "unchecked" ? t("Check saved keys", "Проверка ключа") : hasKey ? t("Saved in the Keychain", "В Связке ключей") : t("No key yet", "Ключа нет")}</span>
           <span class="u-grow" />
-          {hasKey ? (
+          {p.status === "unchecked" ? (
+            <Button size="sm" onClick={() => void refreshProvider(p.id)}>{t("Set up", "Настроить")}</Button>
+          ) : hasKey ? (
             <>
               <TestButton id={p.id} compact />
               <Button size="sm" onClick={() => setEditing(true)}>
@@ -371,33 +379,45 @@ export function ConnectionsView() {
         </Button>
       }
     >
-      <DefaultModel />
+      <div class="connections-view">
+      {canPair ? <Section title={t("Devices", "Устройства")}>
+        <div class="device-link">
+          <div>
+            <strong>iPhone и Apple Watch</strong>
+            <p class="row-sub">{t("On iPhone, open More → Mac and Apple Watch and paste the connection key.", "На iPhone откройте «Ещё» → «Mac и Apple Watch» и вставьте ключ подключения.")}</p>
+          </div>
+          <Button onClick={() => mac?.postMessage("pair")}>{t("Connect iPhone", "Подключить iPhone")}</Button>
+        </div>
+      </Section> : null}
+      {providers.length ? <DefaultModel /> : null}
 
-      <Section title={t("Subscriptions", "Подписки")}>
+      {subscriptions.length ? <Section title={t("Subscriptions", "Подписки")}>
         <div class="rows">
           {subscriptions.map((p) => (
             <SubscriptionRow key={p.id} p={p} />
           ))}
         </div>
-      </Section>
+      </Section> : null}
 
-      <Section title={t("API keys", "API-ключи")} aside={<span class="u-caption">{t(`Keys go straight to ${secretStoreName()} and never come back to the screen`, `Ключи уходят прямо в ${secretStoreName()} и не возвращаются на экран`)}</span>}>
+      {keyed.length ? <Section title={t("API keys", "API-ключи")}>
+        <p class="connection-hint">{t(`Keys go straight to ${secretStoreName()} and never come back to the screen`, `Ключи уходят прямо в ${secretStoreName()} и не возвращаются на экран`)}</p>
         <div class="tiles">
           {keyed.map((p) => (
             <KeyTile key={p.id} p={p} />
           ))}
         </div>
-      </Section>
+      </Section> : null}
 
-      <Section title={t("On this computer", "На этом компьютере")}>
+      {local.length ? <Section title={t("On this computer", "На этом компьютере")}>
         <div class="rows">
           {local.map((p) => (
             <LocalRow key={p.id} p={p} />
           ))}
         </div>
-      </Section>
+      </Section> : null}
 
-      <Section title={t("Custom endpoint", "Свой эндпоинт")}>{custom ? <CustomForm p={custom} /> : null}</Section>
+      {custom ? <Section title={t("Custom endpoint", "Свой эндпоинт")}><CustomForm p={custom} /></Section> : null}
+      </div>
     </Page>
   );
 }
